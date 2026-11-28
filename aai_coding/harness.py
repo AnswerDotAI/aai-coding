@@ -2,6 +2,7 @@
 import io, json, os, re, sys, tokenize
 from datetime import datetime
 from pathlib import Path
+from aai_coding import BOOT_CALLS
 
 __all__ = ['main']
 
@@ -87,7 +88,7 @@ def large_write_warn_msg(code, limit=None):
 
 _LLM_DOC_NAMES = {'CLAUDE.md', 'GEMINI.md', 'AGENTS.md', 'SKILL.md', 'llms.txt', 'SETUP.md'}
 _LLM_DOC_DIRS = {'prompts', 'rules'}
-LLM_DOC_WARN = 'LLM-facing doc edit ({targets}). If the full uncompacted output of `doc(aai_pyskills.write_llms)` is not already in context, read it now (skip if already in view). Do a second pass to strip prose glue, filler, and repeated rules before finishing.'
+LLM_DOC_WARN = 'LLM-facing doc edit ({targets}). If the full output of `doc(aai_pyskills.write_llms)` is not already in context, read it now (skip if already in view). Do a second pass to strip prose glue, filler, and repeated rules before finishing.'
 
 
 _AAI_NON_SKILLS = {'__init__.py', '_writing.py', 'claudesub.py', 'harness.py', 'llms.py'}
@@ -373,7 +374,8 @@ def claude_slop(o):
     except Exception as e: print(f'[slop] fail-open: {e!r}', file=sys.stderr)
 
 
-CODEX_COMPACT_MSG = "Context was compacted, so doc() outputs and the pyskill catalog are no longer in context (a compaction summary mentioning them does not count). Before any local file read, search, edit, notebook work, or Python execution, run `doc(clik, pysk)`, `doc(edsk)`, `doc(dsk)`, `doc(exh)`, `doc(rgsk)`, `doc(acp)`, and `list_pyskills()` in one parallel batch of bare calls, follow their instructions, and think hard about each tool's capabilities before acting. Read `doc()` for any matching task pyskill or `…`-truncated function before first use."
+_BOOT_STR = ', '.join(f'`{c}`' for c in BOOT_CALLS)
+CODEX_COMPACT_MSG = f'Context was compacted (a summary does not count as in full). Before any local read, search, edit, notebook work, or Python execution, run any of {_BOOT_STR} not in full in context in one parallel batch of bare calls, follow their instructions, and read `doc()` for any matching task pyskill or `…`-truncated function before first use.'
 
 
 def codex_orientation(o):
@@ -385,7 +387,7 @@ def codex_orientation(o):
 def _agy_inject(*msgs): print(json.dumps(dict(injectSteps=[dict(systemMessage=dict(systemMessage=m)) for m in msgs]) if msgs else {}))
 
 
-AGY_COMPACT_MSG = 'Post-compaction: prior doc() outputs and skill reads are gone (compaction summary does not count). Before replying, judging, or spawning any fork: read active/required skills (`better_swarm`, user-required skills) and run `doc(clik, pysk)`, `doc(edsk)`, `doc(dsk)`, `doc(exh)`, `doc(rgsk)`, `doc(acp)`, `list_pyskills()` in one parallel clikernel batch (create `py` kernel first if none active).'
+AGY_COMPACT_MSG = f'Post-compaction (a summary does not count as in full). Before replying, judging, or spawning any fork: read any active/required skills (`better_swarm`, user-required skills) and run any of {_BOOT_STR} not in full in context in one parallel clikernel batch (create `py` kernel first if none active).'
 
 
 def _agy_last_steps(path):
@@ -430,13 +432,24 @@ def agy_prompt_submit(o):
 
 
 SWARM_FORK_MSG = 'Spawning an unforked swarm worker (no `fork` parameter): workers without `fork="coordinator"` start blank with no bootstrapped pyskills or conversation context. Pass `fork="coordinator"` unless a blank context is explicitly wanted.'
+SWARM_BRIEF_MSG = "Forked workers get NO brief — pass only which part + report-to (<=1 line, <=100 chars). If a fork needs more detail, do NOT spawn — put it in main, ask 'OK?', and wait so forks inherit it."
+_SWARM_LIST_RE = re.compile(r'(?m)^\s*(?:\d+[.)]|[-*•])\s+')
+
+
+def _bad_fork_brief(s):
+    if not isinstance(s, str): return False
+    s = s.strip()
+    return len(s) > 100 or len(s.splitlines()) > 1 or bool(_SWARM_LIST_RE.search(s))
 
 
 def agy_swarm_guard(o):
-    "Antigravity PreToolUse(swarm): require confirmation when adding an unforked worker"
+    "Antigravity PreToolUse(swarm): require confirmation for unforked workers and block overstuffed forked briefs"
     args = (o.get('toolCall') or {}).get('args') or {}
-    if args.get('action') == 'add' and not args.get('fork'): print(json.dumps(dict(decision='force_ask', reason=SWARM_FORK_MSG)))
-    else: print(json.dumps(dict(decision='allow')))
+    if args.get('action') == 'add':
+        if not args.get('fork'): return print(json.dumps(dict(decision='force_ask', reason=SWARM_FORK_MSG)))
+        if any(_bad_fork_brief(s) for s in [args.get('brief'), *(args.get('tasks') or ())]):
+            return print(json.dumps(dict(decision='deny', reason=SWARM_BRIEF_MSG)))
+    print(json.dumps(dict(decision='allow')))
 
 
 def agy_kernel_warn(o):

@@ -18,13 +18,13 @@ notation: /why
 - external send = publish    /may stay cached, indexed after deletion
 - repo files: NEVER write personal emails or private IDs; use env vars or placeholders
 - rules, skills, prompts: NEVER add or change without explicit pre-agreement; NEVER write or draft without `doc(aai_pyskills.write_llms)` in view
-- skills: relevant `SKILL.md` not uncompacted in context (compaction summary doesn't count) → MUST read in full before acting    /summaries drop specific prohibitions
+- skills: relevant `SKILL.md` not in full in context (a summary doesn't count) → MUST read before acting    /summaries drop specific prohibitions
 - delete or overwrite: look at target first; contradicts its description or you didn't create it: tell user, don't proceed
 - report outcomes faithfully: state failures (with output) and skipped/unverified steps; state outcomes unhedged, without listing passing routine checks
 
 - no change requested (problem described, question, thinking aloud): report findings, stop
 - state-changing command (restart, delete, config edit): first check evidence supports that action    /a signal like a known failure may have another cause
 
-- workarounds: none (>~30 lines cloning a dep or bridging a missing API/tool/permission); clear fix in our repo → fix there; else ask exact change/command, continue unblocked
+- workarounds: none permitted (clones, bridges, scrapes); fix our repo, else ask, continue unblocked
 - pre-code gap check (ports, integrations, multi-repo): verify needed sibling APIs, tools and permissions exist before coding; surface gaps first
 - final state > least change: pick and recommend the cleaner end state (code, config, infra), not smaller diff or lower one-time churn    /migration cost is once; split or workaround states recur forever
