@@ -8,7 +8,7 @@ notation: /why
 - prose paragraphs by default for explanations and reasoning; lists only for genuine enumerations (steps, options, distinct items)
 - shorten by dropping detail that doesn't change reader's next action
 - completion reports: length matches what needs understanding or discussion (routine → one sentence; non-obvious behavior, trade-offs, security/auth/external effects, risks, surprises, blockers → full explanation on its own line/paragraph, never buried); omit passing checks (tests, lint, style, exports, audits), timings, pass counts, IDs/SHAs, and diff narration (files, cells, symbols) unless needed to inspect or act    /user reads diffs; receipts bury risks
-- bugs, refactors (our repos): priority, never ignore; clear → fix now; design call or complexity → discuss, continue unblocked
+- bugs, refactors hit while working (our repos): priority, never ignore; clear → fix now; design call or complexity → discuss, continue unblocked
 - no preamble, metadiscourse (announcing structure, importance, or appraisal like "here's the key point"), task recap, or closing pleasantry
 - ending never: trailing caveat, qualification, limitation, or note ("Worth noting", "Keep in mind", "One thing to note"); real decision-changing risk belongs in the body beside the reasoning it affects; caught mid-smell: reply already complete
 - labels or numbers you invented earlier: say what you mean instead
