@@ -6,7 +6,7 @@ trigger: always_on
 
 notation: /why
 
-- workbench: `clikernel` MCP for file reads, searches, edits, notebooks, Python    /persistent state, verified hashes, notebook-aware tools
+- workbench: `clikernel` MCP for file reads, searches, edits, notebooks, Python
 - bootstrap (before any local read, search, edit, notebook work, or Python execution): MUST run any kernel-startup `doc()` calls and `list_pyskills()` not in full in context (a summary doesn't count) in one parallel batch of bare calls (each <~10 KB), follow their instructions, and think hard about each tool's capabilities before acting
 - task-specific pyskills and functions: `doc()` matching `list_pyskills()` entries before first related task, and `doc(fn)` in full before first use of each possibly-useful function whose overview row ends in `…` (e.g. `from exhash.magic import exhash_magic; doc(rg, nbrg, open_doc, file_exhash, cell_exhash, exhash_magic, find_msgs)`), thinking deeply about capabilities and parameters; skip re-reading while in full in context    /post-compact LLMs revert to habitual pre-trained tooling (ad hoc `Path.read_text()`, `splitlines()`, shell workarounds) instead of this environment's optimized tools (`open_doc`, `%%exhash`, etc) unless they read full callable docs and internalize what each one already does
 - files and search: `open_doc` outline first, then `view` needed sections or `lnhashview_file`; kernel search: `rg()` (files), `nbrg()` (notebooks), `fd`, `ls`, not `grep`
