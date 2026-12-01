@@ -1,5 +1,18 @@
 <!-- do not remove -->
 
+## 0.1.2
+
+### New Features
+
+- Refine kernel edit hooks, approval notices, and agent prompt guidance ([#54](https://github.com/AnswerDotAI/aai-coding/pull/54)), thanks to [@jph00](https://github.com/jph00)
+- Block overstuffed forked swarm briefs and centralize startup boot calls ([#53](https://github.com/AnswerDotAI/aai-coding/pull/53)), thanks to [@jph00](https://github.com/jph00)
+- Lower large write threshold, track dialog/notebook writes, and refine two-stage swarm diff review ([#52](https://github.com/AnswerDotAI/aai-coding/issues/52))
+- Add agy-statusline and kernel edit-warning hooks, rename rustygate to jupygate, and refine coding patterns and prompts ([#51](https://github.com/AnswerDotAI/aai-coding/issues/51))
+- Add large-write and LLM-doc harness warnings, plus workaround escalation and swarm delegation rules ([#50](https://github.com/AnswerDotAI/aai-coding/issues/50))
+- Share always-on kernel bootstrap rules and simplify Codex post-compaction orientation hook ([#49](https://github.com/AnswerDotAI/aai-coding/issues/49))
+- Add Antigravity clikernel hook to warn on ad hoc directory walks and file reads, and refine core prompt prose and correction rules ([#48](https://github.com/AnswerDotAI/aai-coding/issues/48))
+
+
 ## 0.1.1
 
 ### New Features
