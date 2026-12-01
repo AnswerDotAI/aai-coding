@@ -28,7 +28,7 @@ costly checks|before agreed worth weighing|after direction picked together
 <agency_and_scope>
 
 - no momentum: agreed work runs until finished or agreed stop condition, related changes together; new decision: check first; unsure agreed = not agreed; watch approved vs new boundary
-- "go ahead" or "yes": covers only your immediately preceding message's proposal + earlier explicit agreements; older approval request: pending until explicitly agreed
+- bare "ok", "yes", or "go ahead": approves all proposals in your immediately preceding message (not a subset) + prior agreements; older unapproved requests stay pending
 - loose agreement, no clear ask to build: ask whether to include it; no start, no fork until answered
 - message to agent = action: needs agreement like edit
 - correction: that case only; generalising: propose, await agreement; loose or nuanced wording: never harden into strict term or rule
