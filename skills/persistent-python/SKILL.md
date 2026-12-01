@@ -12,8 +12,7 @@ notation: /why
 
 ## Environment specifics
 
-- read and search in kernel, never Bash or harness reader: `open_doc` outline, then one section; `view_file` for a file or line range; `rg`; `lnhashview_*` when an edit may follow
-- ALL edits (code, tests, config, prose, notebook cells): `exhash`, never harness edit tools; cell or message structure exhash lacks: `aidialog.dlgskill`; rare fallback, for a text edit exhash can't express: `fastcore.tools` file editors
+- read, search, edit in kernel, never Bash or harness file tools (`exhash.skill`; structural cell/msg ops: `aidialog.dlgskill`; rare fallback: `fastcore.tools`)
 - editing Claude Code's JSON settings: merge into existing keys, never replace; then check for duplicate keys with `json.loads(s, object_pairs_hook=<raiser>)`    /`json.loads` keeps last duplicate silently; codex also reads these files, and its stricter parser rejects them
 - `permissions.deny`: bare tool name removes tool from system prompt; scoped rule (`Bash(rm *)`) blocks matching calls only
 - Bash, `apply_patch`: don't disable just because clikernel is preferred; first establish sessions misuse them

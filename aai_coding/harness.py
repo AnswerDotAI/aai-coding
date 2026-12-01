@@ -1,5 +1,7 @@
 "Hook implementations for the team harness, installed as the `aai-hook` CLI. Each subcommand is registered in a harness's hook config (Claude Code settings.json, codex hooks.json, or Antigravity hooks.json) and reads the hook event's JSON payload from stdin. See SETUP.md for the wiring."
-import io, json, os, re, sys, tokenize
+# - title: Harness hooks CLI (aai-hook)
+
+import ast, io, json, os, re, sys, tokenize
 from datetime import datetime
 from pathlib import Path
 from aai_coding import BOOT_CALLS
@@ -54,16 +56,56 @@ def kernel_warn_msg(code):
 
 
 LARGE_WRITE_LINES = 60
-_KWRITE = re.compile(r'(?:\b(?:create_file|create_dlg|add_msg|add_msgs|write_nb|file_exhash|cell_exhash|msg_exhash|file_replace_lines|msg_replace_lines|cell_replace_lines|file_str_replace|file_strs_replace|file_insert_line)|\.write_text)\s*\(')
+_KWRITE = re.compile(r'(?:\b(?:create_file|create_dlg|add_msg|add_msgs|write_nb|file_replace_lines|msg_replace_lines|cell_replace_lines|file_str_replace|file_strs_replace|file_insert_line)|\.write_text)\s*\(')
+_EXHASH_FNS = {'file_exhash', 'cell_exhash', 'msg_exhash'}
+_EXHASH_ADDR = re.compile(r'^(?:(\$|%|\d+\|[A-Za-z0-9_-]{2}\|)|(\d+)(?:,|$))')
 _KWRITE_MAGIC = ('%%exhash', '%%writefile', '%%add_msg')
 _DOC_EXTS = {'.md', '.txt', '.json', '.toml', '.yaml', '.yml', '.csv', '.svg', '.lock'}
 _WRITE_TARGET = re.compile(
-    r'''(?:^%%(?:exhash|writefile)\s+(?:-\w+\s+)*['"]?([^\s'"]+)|\b(?:create_file|create_dlg|file_exhash|cell_exhash|msg_exhash|file_replace_lines|cell_replace_lines|file_str_replace|file_strs_replace|file_insert_line)\s*\(\s*['"]([^'"]+)['"]|Path\s*\(\s*['"]([^'"]+)['"]\s*\)\s*\.write_text\s*\()''',
+    r'''(?:^%%(?:exhash|writefile)\s+(?:-\w+\s+)*['"]?([^\s'"]+)|\b(?:create_file|create_dlg|file_replace_lines|cell_replace_lines|file_str_replace|file_strs_replace|file_insert_line)\s*\(\s*['"]([^'"]+)['"]|Path\s*\(\s*['"]([^'"]+)['"]\s*\)\s*\.write_text\s*\()''',
     re.M)
 LARGE_WRITE_WARN = 'Large code write ({n} non-blank lines) in clikernel exec. STOP and check before continuing: does this reproduce a dependency or sibling package, bridge a missing upstream API, or work around a missing install, tool, permission, or slice boundary? If so, stop and ask the user (or @coordinator) for the upstream fix or permission instead of shipping a workaround. Otherwise check for bloat and duplication (`code-review` skill).'
 
 
-def _write_targets(code): return [next(g for g in m.groups() if g) for m in _WRITE_TARGET.finditer(code)]
+def _is_print_cmd(n):
+    if not (isinstance(n, ast.Tuple) and len(n.elts) >= 2 and isinstance(n.elts[1], ast.Constant)): return False
+    op = n.elts[1].value
+    if op == 'p': return len(n.elts) == 2
+    return (op in ('g', 'g!', 'v') and len(n.elts) == 4 and isinstance(n.elts[3], ast.Tuple)
+        and len(n.elts[3].elts) == 1 and getattr(n.elts[3].elts[0], 'value', None) == 'p')
+
+
+def _exhash_edits(code):
+    try: tree = ast.parse(code)
+    except SyntaxError:
+        try: tree = ast.parse('\n'.join('' if l.lstrip().startswith(('%', '!')) else l for l in code.splitlines()))
+        except SyntaxError: return None
+    out = []
+    for n in ast.walk(tree):
+        if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _EXHASH_FNS): continue
+        fn = n.func.id
+        skip = 2 if fn == 'cell_exhash' else (1 if fn == 'msg_exhash' else (0 if n.args and isinstance(n.args[0], ast.Tuple) else 1))
+        if cmds := [a for a in n.args[skip:] if not _is_print_cmd(a)]: out.append((n, fn, cmds))
+    return out
+
+
+def _addr_path(s):
+    if not isinstance(s, str) or _EXHASH_ADDR.match(s): return None
+    for i, c in enumerate(s):
+        if c == ':' and _EXHASH_ADDR.match(s[i+1:]): return s[:i].split('.ipynb:', 1)[0] + ('.ipynb' if '.ipynb:' in s[:i] else '')
+
+
+def _write_targets(code):
+    res = [next(g for g in m.groups() if g) for m in _WRITE_TARGET.finditer(code)]
+    for call, fn, cmds in _exhash_edits(code) or ():
+        if fn in ('file_exhash', 'cell_exhash') and call.args and isinstance(getattr(call.args[0], 'value', None), str):
+            res.append(call.args[0].value)
+        if fn == 'file_exhash':
+            for a in cmds:
+                if not (isinstance(a, ast.Tuple) and len(a.elts) >= 2): continue
+                idxs = (0, 2) if (getattr(a.elts[1], 'value', None) in ('m', 't') and len(a.elts) >= 3) else (0,)
+                res.extend(p for idx in idxs if (p := _addr_path(getattr(a.elts[idx], 'value', None))))
+    return res
 
 
 def _all_doc_targets(code):
@@ -73,7 +115,8 @@ def _all_doc_targets(code):
 
 def _is_write_cell(code):
     first = next((l.lstrip() for l in code.splitlines() if l.strip()), '')
-    return bool(first) and (first.startswith(_KWRITE_MAGIC) or bool(_KWRITE.search(_strip_code(code))))
+    if not first: return False
+    return first.startswith(_KWRITE_MAGIC) or bool(_KWRITE.search(_strip_code(code))) or bool(_exhash_edits(code))
 
 
 def large_write_warn_msg(code, limit=None):
@@ -88,7 +131,7 @@ def large_write_warn_msg(code, limit=None):
 
 _LLM_DOC_NAMES = {'CLAUDE.md', 'GEMINI.md', 'AGENTS.md', 'SKILL.md', 'llms.txt', 'SETUP.md'}
 _LLM_DOC_DIRS = {'prompts', 'rules'}
-LLM_DOC_WARN = 'LLM-facing doc edit ({targets}). If the full output of `doc(aai_pyskills.write_llms)` is not already in context, read it now (skip if already in view). Do a second pass to strip prose glue, filler, and repeated rules before finishing.'
+LLM_DOC_WARN = 'LLM-facing doc edit ({targets}): read `doc(aai_pyskills.write_llms)` if not in full in context. Second pass (unless done): write changed text + verbose neighbors to a temp file; next turn, re-read and re-draft against the full guide.'
 
 
 _AAI_NON_SKILLS = {'__init__.py', '_writing.py', 'claudesub.py', 'harness.py', 'llms.py'}
@@ -135,7 +178,7 @@ def test_edit_warn_msg(code):
 
 Q_NOTICE = 'This looks like a question. Claude Code bug: a tool call after answer text hides the answer. End the turn with the answer. Most questions need no tool call.'
 READ_NOTICE = 'This prompt appears to contain a request to read something. If it could reasonably be interpreted that way, read the target in full NOW, before composing any response: a notebook via summary_dlg then view_dlg/find_msgs as needed; a .py or other text file in full. Never respond from assumed or remembered contents.'
-APPROVAL_NOTICE = 'This bare approval covers exactly what was explicitly agreed, nothing more. Before acting, check that each thing you are about to do was confirmed by the user - not merely proposed, listed, or summarized by you. If approval of any item is uncertain, it is not approved: ask.'
+APPROVAL_NOTICE = 'Bare approval covers ALL items proposed in your immediately preceding message (not a subset) plus prior agreements — nothing else. Background mentions or earlier unapproved items stay pending; ask if unsure.'
 
 
 Q_NOTICE_CODEX = 'This looks like a question. Answer it directly, before and instead of any further work. Most questions need no tool call. Investigate as needed to answer accurately, but only use tool calls if clearly needed to do so.'
