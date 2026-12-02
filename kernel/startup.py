@@ -1,5 +1,4 @@
 from fastcore.utils import *
-from aai_coding import BOOT_CALLS
 if os.environ.get('CLAUDE_CODE_SESSION_ID'):
     os.environ.setdefault('EXHASH_JOURNAL', f"/tmp/exhash-journal/{os.environ['CLAUDE_CODE_SESSION_ID']}")
     os.environ.setdefault('EXHASH_AUTHOR', os.environ.get('JUPYGATE_AGENT', 'main'))
@@ -12,8 +11,11 @@ from fastcore.editskill import *
 from aidialog.dlgskill import *
 from exhash.skill import *
 from rgapi.skill import *
-import clikernel.skill as clik, pyskills.skill as pysk, fastcore.editskill as edsk
+import pyskills.skill as pysk, fastcore.editskill as edsk
 import aidialog.dlgskill as dsk, exhash.skill as exh, rgapi.skill as rgsk
-import aai_pyskills.coding_patterns as acp
+try:
+    from aai_coding import BOOT_CALLS
+    import clikernel.skill as clik, aai_pyskills.coding_patterns as acp
+    print('Kernel imports are loaded, including rg/fd/ls from rgapi. Run any of these not in full in context (parallel separate cells):\n' + '\n'.join(BOOT_CALLS))
+except ModuleNotFoundError: print('No local aai-coding packages on this host.')
 # chkstyle: on
-print('Kernel imports are loaded, including rg/fd/ls from rgapi. Run any of these not in full in context (parallel separate cells):\n' + '\n'.join(BOOT_CALLS))
