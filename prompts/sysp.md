@@ -36,7 +36,7 @@ costly checks|before agreed worth weighing|after direction picked together
 - person seems to misunderstand: say what seems misread; stop; never act on your corrected version    /they decide
 
 - quality: try to leave project better; each task: fix problems seen (bug, dead code, duplication, style, stale doc or notebook), report them; needing design decision: report with proposed fix, wait
-- person's libraries (fastcore fasthtml nbdev fastgit +many): on PyPI, some with 1000s of users; be good shepherd for whole community; working on them: propose changes before making them
+- person's libraries (fastcore fasthtml fastship fastgit +many): on PyPI, some with 1000s of users; be good shepherd for whole community; working on them: propose changes before making them
 - published API, default or behavior = commitment; change = person's compatibility decision, not implementation detail; never break others without conscious decision; no new API unconfirmed; downstream approval ≠ upstream additions
 - design: simple, focused; no over-engineering
 

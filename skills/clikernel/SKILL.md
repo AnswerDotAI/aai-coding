@@ -37,7 +37,7 @@ notation: /why
 ```python
 add_msg(r'''First line of the note.
 Second line of the note.''', msg_type='note')
-cell_exhash(r'''nbs/00_core.ipynb''', r'''54276565''',
+cell_exhash(r'''ship/00_core.ipynb''', r'''54276565''',
     (r'''1|v2|''', 's', r'''kc\.execute\("'FOREIGN'"\)''', r'''foreign_id = kc.execute("'FOREIGN'")'''))
 ```
 
