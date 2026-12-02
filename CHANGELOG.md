@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.3
+
+### Bug Fixes
+
+- Detect fastship notebook projects in SessionStart hooks and update prompts ([#56](https://github.com/AnswerDotAI/aai-coding/pull/56)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.2
 
 ### New Features
