@@ -1,5 +1,13 @@
 <!-- do not remove -->
 
+## 0.1.4
+
+### New Features
+
+- Focus problem-source explanations on fixes and broaden no-workarounds rule in core.md ([#58](https://github.com/AnswerDotAI/aai-coding/pull/58)), thanks to [@jph00](https://github.com/jph00)
+- Remove kernel/startup.py and switch harnesses to clikernel extra-docs and docs() ([#57](https://github.com/AnswerDotAI/aai-coding/pull/57)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.3
 
 ### Bug Fixes
