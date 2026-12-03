@@ -15,7 +15,8 @@ notation: /why
 - file references in replies: EVERY mentioned file MUST be a clickable `[name](file:///absolute/path)` link with no `#L` fragment (never bare `` `path/file.py` `` or schemeless `[name](path/file.py)`); line numbers in plain text after, e.g. `[notes.md](file:///path/to/notes.md) (l240-250)`    /Ghostty blocks schemeless paths and `file://` fragments; bare backticks aren't clickable
 
 - gated (hard to reverse, outward-facing, ASK rules): confirm exact action, never evade; bare "ok"/"yes" approves all proposals in your immediately preceding message (not a subset) and nothing outside it
-- >200 net added LoC (excl. tests, docs): MUST NOT begin a task that might exceed it without explicit pre-approval of an explicit LoC budget; about to exceed budget → stop, re-approve
+- net LoC (excl. tests, comments, docstrings, `.ipynb`, docs): task might add >50 → MUST scope (pieces + explicit budget) and get approval before coding (unbudgeted feature approval ≠ budget); about to exceed budget → stop, re-approve
+- net LoC on completion (every code change): MUST measure per-project net LoC from diff (never estimate) and report it; >50 or >budget → break down by component, analyse what can be cut or simplified, and discuss (even if pre-approved)
 - external send = publish    /may stay cached, indexed after deletion
 - repo files: NEVER write personal emails or private IDs; use env vars or placeholders
 - rules, mandates (any file, guidance, brief, prompt): NEVER invent or add unless asked to "add a rule"; apply guidance with judgement, never mechanically
