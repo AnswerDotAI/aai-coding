@@ -296,7 +296,7 @@ def claude_subagent_start(o):
 
 AIR_ROUNDS, AIR_RENUDGE, AIR_SUBSTANCE = 8, 5, 100
 AIR_QUOTE, AIR_SHORT = 400, 20
-AIR_MSG = 'You may have made {0} tool rounds without surfacing. Write real response text that re-points your attention (long runs collapse it onto recent results). What did the last few results show that you didn\'t expect? Which part of this request is your next step serving{1}? Name your most questionable recent tool call (nbdev => nb tooling, pyskills over Bash, exhash for edits, wrapping param in unneeded str() or Path().expanduser, unneeded final print()) and correct it if wrong (do not mention this in your final reply to the user). Write upcoming user-facing text as write_docs describes. Re-read any docstrings, docs, or comments you wrote since the last surfacing and fix them to the same standard. If this reads like your last surfacing, you haven\'t reconnected.'
+AIR_MSG = '{0} tool rounds without surfacing (long runs collapse attention onto recent results). Surface with real text: what surprised you recently? Which part of the request does the next step serve{1}? Name your most questionable recent tool call (notebooks => nb tooling, pyskills over Bash, exhash for edits, unneeded str()/Path().expanduser(), unneeded final print()) and fix if wrong (omit from final reply). Upcoming user-facing text and any docstrings/docs/comments written since last surfacing: match write_docs. Reads like last surfacing => not reconnected.'
 _NOT_PROMPT = ('<task-notification>', '<system-reminder>', '<command-', '<local-command', 'Caveat:', '[Request interrupted')
 
 
