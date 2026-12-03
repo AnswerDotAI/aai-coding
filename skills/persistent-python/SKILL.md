@@ -8,7 +8,7 @@ description: The persistent clikernel Python session — Jeremy's preferred sing
 notation: /why
 
 - `create(kernel="py")`: `py` (ipymini) only; never `python3` or another kernelspec
-- startup banner in `create` reply: follow it; says project imports skipped, or missing: tell user before other work, then `exec` `$XDG_CONFIG_HOME/clikernel/startup.py` (default `~/.config/clikernel/startup.py`) whole    /single source of bootstrap imports; never retype from memory
+- startup banner in `create` reply: follow its `docs()` and `doc()` calls; unexpected missing toolkit packages or bare kernel: tell user before other work    /built-in `clikernel` startup loads standard tools; never retype bootstrap imports from memory
 
 ## Environment specifics
 
