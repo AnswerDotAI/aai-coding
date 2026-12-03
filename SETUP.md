@@ -41,10 +41,9 @@ command -v python ws-sync aai-hook clikernel-mcp clikernel-hook pyskills-doc saf
 command -v aidialog-summary exhash-cell lnhashview-cell exhash-open rgapi-nbrg
 uv pip check
 pyskills-doc aai_pyskills.coding_patterns
-python aai-coding/kernel/startup.py
 ```
 
-- expect: every command in `<venv>/bin`; startup script prints bootstrap instructions; fix any failure before hooks    /another environment on PATH can hide incomplete setup
+- expect: every command in `<venv>/bin`; fix any failure before hooks    /another environment on PATH can hide incomplete setup
 - each new shell: activate `<venv>` before launching a harness; activation in shell startup file: optional, ask first
 
 ## 1. Kernel server
@@ -66,6 +65,7 @@ tools.restart.approval_mode = "approve"
 tools.use_kernel.approval_mode = "approve"
 tools.create.approval_mode = "approve"
 tools.interrupt.approval_mode = "approve"
+tools.docs.approval_mode = "approve"
 ```
 
 - `--quiet`: no startup output, automatic rule notes
@@ -83,14 +83,14 @@ tools.interrupt.approval_mode = "approve"
 }
 ```
 
-- omit `--quiet` on Antigravity    /lets `create(kernel="py")` print the `startup.py` parallel `doc()` banner
+- omit `--quiet` on Antigravity    /lets `create(kernel="py")` print the built-in `doc()` and `docs()` banner
 - `--maxout 10000` on Antigravity    /stays under its 10,240-byte MCP spill and 78-byte timestamp header
 - Antigravity names plugin servers `<plugin>_<server>` (`aai-coding_clikernel`), starts them with `cwd` = plugin dir, and shares one `clikernel-mcp` process across all conversations and subagents
 - isolation: Claude subagents and all Antigravity conversations/subagents need `clikernel-hook` (step 3); Codex isolates its MCP sessions without it
 
-## 2. Kernel startup file
+## 2. Extra clikernel docs
 
-Outcome: `~/.config/clikernel/startup.py` symlinks to `<this repo>/kernel/startup.py`; an older symlink there is replaced.
+Outcome: `~/.config/clikernel/extra-docs/coding_patterns.py` → `<workspace>/aai-pyskills/aai_pyskills/coding_patterns.py` (replacing an older symlink); remove any `~/.config/clikernel/startup.py` symlink pointing to `<this repo>/kernel/startup.py`.
 
 ## 3. Hooks
 
@@ -170,7 +170,7 @@ Event|Matcher|Command
 
 - `env.BASH_DEFAULT_TIMEOUT_MS`: `"90000"`
 - `permissions.deny`: add `Grep` `Glob` `NotebookEdit`; leave `Read`, Bash available
-- `permissions.allow`: add `WebSearch` `WebFetch`, and `mcp__clikernel__` + `create` `use_kernel` `list_kernels` `restart` `interrupt` `delete_kernel`
+- `permissions.allow`: add `WebSearch` `WebFetch`, and `mcp__clikernel__` + `create` `use_kernel` `list_kernels` `restart` `interrupt` `delete_kernel` `docs`
 - `disableBundledSkills = true`: recommend    /built-in skills prescribe a different workflow
 - after merging: file still parses
 
@@ -208,7 +208,7 @@ claude --system-prompt-file <this repo>/prompts/sysp.md --append-system-prompt-f
 - restart each configured harness (ask user); Codex with changed hooks: tell user to expect and accept its hook trust prompt
 - fresh session, any directory, home too    /startup loads helpers without a project
 - installed skills available; Antigravity: plugin rules (`AGENTS.md`, `GEMINI.md`, `kernel.md`) loaded; Claude Code: `~/.claude/rules/kernel.md` loaded
-- kernel: state persists; Antigravity prints `startup.py` banner on `create(kernel="py")`; parallel `doc()` calls stay inline; `list_pyskills()` has `aai_pyskills.*` and `aai_coding.harness_docs` rows; `doc(acp)` renders; check helpers even if `--quiet` hid startup notice:
+- kernel: state persists; Antigravity prints built-in startup and `docs()` banner on `create(kernel="py")`; `docs()` returns `𝍁`-wrapped `# clikernel` and `# coding_patterns.py` inline; parallel `doc()` calls stay inline; `list_pyskills()` has `aai_pyskills.*` and `aai_coding.harness_docs`; check helpers even if `--quiet` hid startup notice:
 
 ```python
 create(kernel="py")

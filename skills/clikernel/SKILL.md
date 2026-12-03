@@ -15,8 +15,8 @@ notation: /why
 
 ## Bootstrap
 
-- kernel this session creates: `~/.config/clikernel/startup.py` already ran: skill modules under short aliases, `doc`, `list_pyskills` loaded; no import cell; follow any banner; `restart` reruns startup only in these kernels
-- before first kernel use: run any startup `doc()` calls and `list_pyskills()` not in full in context (a summary doesn't count) in parallel, each a bare expression    /native compaction drops docs; `--quiet` hides the banner; single-module calls stay under 10 KB
+- kernel this session creates: built-in `clikernel` startup (plus optional `~/.config/clikernel/startup.py`) already ran: skill modules under short aliases, `doc`, `list_pyskills`, `init_journal()` loaded; no import cell; follow any banner; `restart` reruns startup only in these kernels
+- before first kernel use: run any of `docs()`, startup kernel `doc()` calls, and `list_pyskills()` not in full in context (a summary doesn't count) in parallel (bare expressions in kernel)    /native compaction drops docs; `--quiet` hides the banner; single-module calls stay under 10 KB
 - kernel restart or reconnect, Codex or MCP restart, user saying so included: runtime state lost, context kept: no bootstrap; restore only imports, state task needs; ≠ compaction: check visible context
 - inspector feedback: follow, don't bypass
 
@@ -48,4 +48,4 @@ cell_exhash(r'''ship/00_core.ipynb''', r'''54276565''',
 - [jupygate](https://github.com/AnswerDotAI/jupygate): per-machine gateway that owns kernels; `clikernel`: stdio router that reaches other machines, containers by `host` name
 - host: machine whose files and Python task needs; all execution, paths are that host's; identity matters → check hostname, cwd
 - add a machine: jupygate README, "Running as a service"; then name it in `~/.config/clikernel/gateways.toml`
-- own `[mcp_servers.<name>]` HTTP block instead: bypasses router; kernels come up bare: no startup.py, no conversation cwd or env
+- own `[mcp_servers.<name>]` HTTP block instead: bypasses router; kernels come up bare: no built-in startup, no `docs` tool, no conversation cwd or env
