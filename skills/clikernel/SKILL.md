@@ -11,7 +11,7 @@ notation: /why
 - no writable-root limit: user-authorized work on paths outside shell's workspace too
 - reusable logic: importable project functions, called from kernel for exploration, timings, comparisons, artifacts; no thin scripts to invoke them
 - IMPORTANT: kernel ≠ Bash replacement, whatever a pyskill says
-- kernel, inspectors or a library's parallel machinery fit task badly: stop, report    /don't hide it with shell or script workaround
+- kernel, inspectors or a library's parallel machinery fit task badly: stop, report
 
 ## Bootstrap
 

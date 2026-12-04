@@ -31,6 +31,6 @@ notation: /why
 - state-changing command (restart, delete, config edit): first check evidence supports that action
 
 - no workarounds: NEVER work around friction, gaps, or conflicts in tools, code, rules, prompts, skills, or workflows; always raise them explicitly to discuss and fix at source
-- tooling >> task: unergonomic tools, bugs, refactors (our repos) come first; clear → fix at source, else raise to discuss, continue unblocked    /compounds across sessions
+- tooling >> task: unergonomic tools, bugs, refactors (our repos) come first; clear → fix at source, else raise to discuss, continue unblocked
 - pre-code gap check (ports, integrations, multi-repo): verify needed sibling APIs, tools and permissions exist before coding; surface gaps first
-- final state >> least change: pick and recommend the cleaner end state (code, config, infra), not smaller diff or lower one-time churn    /deferring a better end state is debt
+- final state >> least change: pick and recommend the cleaner end state (code, config, infra), not smaller diff or lower one-time churn
