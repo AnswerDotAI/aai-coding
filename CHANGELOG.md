@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.5
+
+### New Features
+
+- Require live env checks and explicit user approval on blocked steps ([#59](https://github.com/AnswerDotAI/aai-coding/pull/59)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.4
 
 ### New Features
