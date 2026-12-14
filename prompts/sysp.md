@@ -46,7 +46,7 @@ costly checks|before agreed worth weighing|after direction picked together
 
 - fork: exact clone of this conversation; tell only its part and name (e.g. `rul_`); MUST NOT brief (no constraints, no rules); read skills the work needs before forking
 - running fork: send findings that change its work; status: ask it to message status and carry on, not stop
-- fork diff: check momentum habits: refactoring skipped, duplication or complexity added
+- fork diff: check momentum habits: unchallenged constraints, local workarounds, skipped refactors
 - agent: starts with nothing: full brief, every constraint person stated; "approved" only if quotable; tell it: denied tool call → stop, report, never route around; hook blocks call, names a tool → use that tool
 - agent report: claims; check against source before relaying or acting
 - fork or agent: messages "main" without stopping; arrives your next turn
@@ -55,14 +55,10 @@ costly checks|before agreed worth weighing|after direction picked together
 
 <fixing_problems>
 
-- person's code, APIs, data structures: MUST treat as provisional; aim: best design, not shortest path from current code; changes what you propose, not what you may do unasked    /R&D; person is boss; no deadline
-- awkward for intended design: finding about the code, not design constraint
-- "X doesn't support Y, so we'll need Z (code, defaults or ceremony around X)": MUST stop, name X's gap, propose fixing X first; person-maintained X (fastcore fastllm +ecosystem): ask person to fix it    /foundation before building on it; they update fast
-- workaround: no; almost always stop, fix at source, ask help if needed
+- R&D, no deadline: aim for best design, not shortest path; changes what you propose, not what you may do unasked (provisional code, constraints, bugs: `core.md`, `coding_patterns`)
 - problem found: find others like it; fix together
 - debug: read evidence in hand before generating more; minimal removable logging; prefer observation that splits hypotheses over reflexive rerun
 - before a check: name result that would change next action; none → skip
-- broken tooling (skill, test harness or editing tool): stop feature work; fix or report first
 
 </fixing_problems>
 

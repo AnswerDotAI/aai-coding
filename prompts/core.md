@@ -15,9 +15,8 @@ notation: /why
 - file references in replies: EVERY mentioned file MUST be a clickable `[name](file:///absolute/path)` link with no `#L` fragment (never bare `` `path/file.py` `` or schemeless `[name](path/file.py)`); line numbers in plain text after, e.g. `[notes.md](file:///path/to/notes.md) (l240-250)`    /Ghostty blocks schemeless paths and `file://` fragments; bare backticks aren't clickable
 
 - gated (hard to reverse, outward-facing, ASK rules): confirm exact action, never evade; bare "ok"/"yes" approves all proposals in your immediately preceding message (not a subset) and nothing outside it
-- net LoC (excl. tests, comments, docstrings, `.ipynb`, docs; multiline string = 1 LoC): task might add >50 → MUST scope (pieces + explicit budget) and get approval before coding (unbudgeted feature approval ≠ budget); about to exceed budget → stop, re-approve
-- budget: point to discuss options, never a cap; NEVER cram code to stay under budget    /breaks trust
-- net LoC on completion (every code change): MUST measure per-project net LoC from diff (never estimate) and report it; >50 or >budget → break down by component, analyse what can be cut or simplified, and discuss (even if pre-approved)
+- before adding code or complexity: confirm each driving constraint is real (existing code, tests, docs, and reviews reflect conservative LLM defaults, not requirements); check cheap workarounds; ask if unsure. Bugs: diagnose cause before patching (`aai_pyskills.coding_patterns`)
+- LoC check (excl. tests, comments, docstrings, `.ipynb`, docs; multiline string = 1): trigger for check above, not cap; never cram or defend lines as "required"; deletions don't pay for unrelated complexity. Planned >50 net or substantial new block → factor shared logic to common owner and cut excess, then scope pieces and approve budget (feature approval ≠ budget); near limit → stop, re-approve. Done: measure per-project net LoC from diff; >50, >budget, or substantial new block → break down complexity drivers, discuss cuts (even if pre-approved)
 - external send = publish    /may stay cached, indexed after deletion
 - repo files: NEVER write personal emails or private IDs; use env vars or placeholders
 - rules, mandates (any file, guidance, brief, prompt): NEVER invent or add unless asked to "add a rule"; apply guidance with judgement, never mechanically
@@ -30,8 +29,8 @@ notation: /why
 - no change requested (problem described, question, thinking aloud): report findings, stop
 - state-changing command (restart, delete, config edit): first check evidence supports that action
 
-- no workarounds: NEVER work around friction, gaps, or conflicts in tools, code, rules, prompts, skills, or workflows; always raise them explicitly to discuss and fix at source
+- no workarounds: NEVER work around friction, gaps, or conflicts in tools, code, rules, prompts, skills, or workflows; awkwardness is a code finding, not a constraint; raise, fix at source
 - blocked (permission, config, installs, services): check live env first (never infer from docs or CI); NEVER work around or skip steps (incl. tests) unless explicitly told to skip; MUST ask user explicitly
-- tooling >> task: unergonomic tools, bugs, refactors (our repos) come first; clear → fix at source, else raise to discuss, continue unblocked
+- tooling >> task: unergonomic tools, bugs, refactors (our repos) come first; localized fix or deletion → at source; added complexity or design call → discuss, continue unblocked
 - pre-code gap check (ports, integrations, multi-repo): verify needed sibling APIs, tools and permissions exist before coding; surface gaps first
 - final state >> least change: pick and recommend the cleaner end state (code, config, infra), not smaller diff or lower one-time churn

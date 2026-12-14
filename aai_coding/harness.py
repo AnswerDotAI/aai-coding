@@ -255,10 +255,11 @@ def claude_session_start(o):
     d = Path(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
     src = o.get('source', '')
     if src in ('resume', 'compact'): print(f'[{src} at {datetime.now():%H:%M:%S}]')
+    has_proj = any((d/f).is_file() for f in ('pyproject.toml', 'fastws.toml', 'repos.txt'))
     if src == 'compact': print(COMPACT_MSG)
     elif src == 'resume' and synthetic_resume(o.get('transcript_path', '')): print(SYNTH_MSG)
-    elif src == 'resume' and (d/'pyproject.toml').is_file(): print(RESUME_MSG)
-    if (d/'pyproject.toml').is_file(): print(BOOTSTRAP_MSG)
+    elif src == 'resume' and has_proj: print(RESUME_MSG)
+    if has_proj: print(BOOTSTRAP_MSG)
     if msg := _nb_msg(d): print(msg)
 
 

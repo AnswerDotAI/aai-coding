@@ -11,7 +11,7 @@ The workspace holds separate Git checkouts that share one uv environment. Becaus
 Start with:
 
 ```bash
-uvx --from 'fastws-cli>=0.0.14' ws-setup AnswerDotAI/aai-ws ~/aai-ws
+uvx --from 'fastws-cli>=0.0.45' ws-setup AnswerDotAI/aai-ws ~/aai-ws
 ```
 
 Activate the new environment and follow [SETUP.md](SETUP.md). The public [aai-ws baseline](https://github.com/AnswerDotAI/aai-ws) includes aai-coding, fastws, kernel startup and editing tools, and tools used by the Claude hooks. Other Python dependencies are installed as packages.
@@ -20,7 +20,7 @@ Answer.AI team members use `AnswerDotAI/private-ws` instead of `AnswerDotAI/aai-
 
 - `repos.txt` holds the shared baseline.
 - Gitignored `repos-local.txt` holds personal extras.
-- fastws creates and maintains the workspace's untracked `pyproject.toml`.
+- fastws installs workspace Python projects editably from those lists with no generated root `pyproject.toml` or `uv.lock` (optional `fastws.toml` and `uv.toml` hold workspace and resolver settings).
 
 Reuse existing workspaces. Do not run `ws-setup` on them. See the [team migration instructions](https://github.com/AnswerDotAI/private-ws#migrating-an-existing-workspace).
 

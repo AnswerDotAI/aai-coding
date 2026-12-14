@@ -26,7 +26,7 @@ Outcome: `AnswerDotAI/aai-ws` cloned with its repos; its uv environment active; 
 one shell; destination must not exist:
 
 ```bash
-uvx --from 'fastws-cli>=0.0.14' ws-setup AnswerDotAI/aai-ws ~/coding-ws
+uvx --from 'fastws-cli>=0.0.45' ws-setup AnswerDotAI/aai-ws ~/coding-ws
 cd ~/coding-ws
 source .venv/bin/activate
 ```
