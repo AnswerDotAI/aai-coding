@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.6
+
+### New Features
+
+- Detect fastws.toml and repos.txt in harness; refine prompts and better_swarm guidance on constraints, root-cause fixes, and audits ([#60](https://github.com/AnswerDotAI/aai-coding/issues/60))
+
+
 ## 0.1.5
 
 ### New Features
