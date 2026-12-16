@@ -185,11 +185,12 @@ BTW_NOTICE = 'This prompt begins with `BTW ` and is a side request. Answer it fi
 SLOP_CAVEAT = 'The user sent a bare "\'": your previous reply appears to end with an unnecessary caveat. Identify what you meant: a concrete obstacle requiring a user decision, an ordinary implementation or testing task, or an unsupported hypothetical concern. If it requires a decision, explain the obstacle, its consequence, and the decision needed. If it is routine work, say so without implying the plan’s feasibility is uncertain. If it is unsupported or irrelevant to the question, withdraw it. Do not invent a justification for having included it.'
 CONTINUE_NOTICE = 'The user pressed ".", which means they want you to continue with your existing tasks.'
 SLOP_RESTATE = 'The user sent a bare ";": they did not understand your previous reply, possibly because it has AI slop characteristics, or it\'s too long. Restate it in simple precise English: short sentences, named actors, plain words, no joins, and define every term. Use code snippets, symbol and route names, etc instead of prosaic descriptions or invented terms. Remove anything from your response which isn\'t strictly necessary to know, or could be obviously implied or expected.'
+FLOW_RESTATE = 'The user sent a bare "f": run `aai_pyskills.flowcheck.check_turn(prompt=..., reply=...)` on the previous user prompt and your reply, then restate your reply fixing every flagged issue (or restate it more concisely and concretely if `check_turn` reports `clean`).'
 NEEDS_LIST_NOTICE = 'The user pressed ",", which means the last response was long and did not appear to explicitly call out at the end of the response an explicit concise list of anything the user needs to know or respond to. Either respond "there is nothing you need to know or respond to", or else respond with a concise complete list of those things now.'
 
 
 def prompt_notices(prompt, q_notice=Q_NOTICE):
-    "Notices for questions, reading requests, bare approvals, BTW side-requests, and the bare `'`, `.`, `;` and `,` shortcuts"
+    "Notices for questions, reading requests, bare approvals, BTW side-requests, and the bare `'`, `.`, `;`, `f` and `,` shortcuts"
     out = []
     if prompt.rstrip().endswith('?'): out.append(q_notice)
     if 'please read' in prompt.lower(): out.append(READ_NOTICE)
@@ -198,6 +199,7 @@ def prompt_notices(prompt, q_notice=Q_NOTICE):
     if prompt.strip() == "'": out.append(SLOP_CAVEAT)
     if prompt.strip() == '.': out.append(CONTINUE_NOTICE)
     if prompt.strip() == ';': out.append(SLOP_RESTATE)
+    if prompt.strip() == 'f': out.append(FLOW_RESTATE)
     if prompt.strip() == ',': out.append(NEEDS_LIST_NOTICE)
     return out
 
