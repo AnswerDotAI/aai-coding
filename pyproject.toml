@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aai-coding"
-dynamic = ["version"]
 description = "Shared configuration, hooks, prompts, and skills for Answer.AI coding sessions"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,6 +13,7 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
 ]
+version = "0.1.7"
 
 [project.entry-points.pyskills]
 harness_docs = "aai_coding.harness_docs"
@@ -33,8 +33,5 @@ dev = [
 Homepage = "https://github.com/AnswerDotAI/aai-coding"
 
 Documentation = "https://AnswerDotAI.github.io/aai-coding/"
-[tool.setuptools.dynamic]
-version = { attr = "aai_coding.__version__" }
-
 [tool.setuptools.packages.find]
 include = ["aai_coding"]

@@ -78,6 +78,6 @@ Activate the workspace's `.venv`, then work in a project checkout. Use `ws-statu
 
 You do not need to start the harness manually each day. Sessions use the skills described in [Tool workflows](#tool-workflows). Agents find Python tools in the pyskills catalog and read their documentation with `doc()` or `pyskills-doc`.
 
-To change a skill, edit its source in this checkout. Others receive the changes by pulling. Release with the standard fastship command, `ship-release`. Bump the version in `aai_coding/__init__.py` after each release.
+To change a skill, edit its source in this checkout. Others receive the changes by pulling. Run `ship-release` to publish the current version. It then bumps `project.version` in `pyproject.toml`.
 
 Tests cover substantive logic where hidden errors are realistic: event ordering, accumulated state, and duplicate suppression. Do not add tests for prompt wording, straightforward dispatch, or trivial configuration branches. Run the tests with `pytest`.
