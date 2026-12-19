@@ -49,5 +49,6 @@ Tool|Role
 ## lifecycle, models, quota
 
 - states: `waiting` (asleep, zero cost, wakes on `@name`), `working` (reads posts after turn), `stopped` (post-restart, `@name` revives), `killed` (permanent)
-- reuse: leave finished workers `waiting`; wake with `@name` ONLY for agreed follow-up or review finding on its exact prior work, never to supply new context (fresh `fork="coordinator"` instead); `kill` only when user done, looping worker replaced, or cleaning up `share`/`branch` (also kill its helpers)
+- reuse: leave finished workers `waiting`; wake with `@name` ONLY for agreed follow-up or review finding on its exact prior work, never to supply new context (fresh `fork="coordinator"` instead)
+- kill: only when user done, stuck or looping worker replaced, or cleaning `share`/`branch` (helpers too); stuck → MUST read transcript, find why, fix root cause
 - models/quota: omit `model` to inherit `main`'s unless user asks; switch via `swarm(action="model", name, model)` only on user ask or quota/capacity error (target `waiting`; keeps conversation; never `kill`+`add`; state why); `swarm(action="models")` shows live quota; post-quota failures stay idle until switched or `@name` after recovery
