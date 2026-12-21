@@ -40,11 +40,7 @@ def _strip_code(code):
     return ''.join(out)
 
 
-def kernel_warn_msg(code):
-    "Advisory warning when a clikernel `exec` cell uses ad hoc directory walks or text reads, else None"
-    lines = [l.strip() for l in code.splitlines() if l.strip()]
-    if not lines or lines[0].startswith(_KSKIP_MAGICS): return None
-    s = _strip_code(code)
+def _read_warning(s):
     hints = []
     if m := _KWALK.search(s):
         hit = re.sub(r'\s+', '', m.group(0)) + ')'
@@ -57,7 +53,7 @@ def kernel_warn_msg(code):
 LARGE_WRITE_LINES = 60
 _KWRITE = re.compile(r'(?:\b(?:create_file|create_dlg|add_msg|add_msgs|write_nb|file_replace_lines|msg_replace_lines|cell_replace_lines|file_str_replace|file_strs_replace|file_insert_line)|\.write_text)\s*\(')
 _EXHASH_FNS = {'file_exhash', 'cell_exhash', 'msg_exhash'}
-_EXHASH_ADDR = re.compile(r'^(?:(\$|%|\d+\|[A-Za-z0-9_-]{2}\|)|(\d+)(?:,|$))')
+_EXHASH_ADDR = re.compile(r':(?:[$%]|\d+\|[A-Za-z0-9_-]{2}\||\d+(?:,|$))')
 _KWRITE_MAGIC = ('%%exhash', '%%writefile', '%%add_msg')
 _DOC_EXTS = {'.md', '.txt', '.json', '.toml', '.yaml', '.yml', '.csv', '.svg', '.lock'}
 _WRITE_TARGET = re.compile(
@@ -74,58 +70,33 @@ def _is_print_cmd(n):
         and len(n.elts[3].elts) == 1 and getattr(n.elts[3].elts[0], 'value', None) == 'p')
 
 
-def _exhash_edits(code):
-    try: tree = ast.parse(code)
-    except SyntaxError:
-        try: tree = ast.parse('\n'.join('' if l.lstrip().startswith(('%', '!')) else l for l in code.splitlines()))
-        except SyntaxError: return None
-    out = []
-    for n in ast.walk(tree):
-        if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _EXHASH_FNS): continue
-        fn = n.func.id
-        skip = 2 if fn == 'cell_exhash' else (1 if fn == 'msg_exhash' else (0 if n.args and isinstance(n.args[0], ast.Tuple) else 1))
-        if cmds := [a for a in n.args[skip:] if not _is_print_cmd(a)]: out.append((n, fn, cmds))
-    return out
-
-
-def _addr_path(s):
-    if not isinstance(s, str) or _EXHASH_ADDR.match(s): return None
-    for i, c in enumerate(s):
-        if c == ':' and _EXHASH_ADDR.match(s[i+1:]): return s[:i].split('.ipynb:', 1)[0] + ('.ipynb' if '.ipynb:' in s[:i] else '')
+def _addr_path(node, default):
+    s = getattr(node, 'value', None)
+    if not isinstance(s, str) or not (m := _EXHASH_ADDR.search(s)): return default
+    path = s[:m.start()]
+    return path.rsplit(':', 1)[0] if '.ipynb:' in path else path
 
 
 def _write_targets(code):
-    res = [next(g for g in m.groups() if g) for m in _WRITE_TARGET.finditer(code)]
-    for call, fn, cmds in _exhash_edits(code) or ():
-        if fn in ('file_exhash', 'cell_exhash') and call.args and isinstance(getattr(call.args[0], 'value', None), str):
-            res.append(call.args[0].value)
-        if fn == 'file_exhash':
-            for a in cmds:
-                if not (isinstance(a, ast.Tuple) and len(a.elts) >= 2): continue
-                idxs = (0, 2) if (getattr(a.elts[1], 'value', None) in ('m', 't') and len(a.elts) >= 3) else (0,)
-                res.extend(p for idx in idxs if (p := _addr_path(getattr(a.elts[idx], 'value', None))))
-    return res
-
-
-def _all_doc_targets(code):
-    targets = _write_targets(code)
-    return bool(targets) and all(Path(p).suffix.lower() in _DOC_EXTS for p in targets)
-
-
-def _is_write_cell(code):
-    first = next((l.lstrip() for l in code.splitlines() if l.strip()), '')
-    if not first: return False
-    return first.startswith(_KWRITE_MAGIC) or bool(_KWRITE.search(_strip_code(code))) or bool(_exhash_edits(code))
-
-
-def large_write_warn_msg(code, limit=None):
-    "Advisory tripwire when a clikernel `exec` cell writes a large block of code, else None"
-    lines = [l for l in code.splitlines() if l.strip()]
-    thresh = int(os.environ.get('AAI_LARGE_WRITE_LINES', LARGE_WRITE_LINES)) if limit is None else limit
-    if len(lines) < thresh: return None
-    if not _is_write_cell(code): return None
-    if _all_doc_targets(code): return None
-    return LARGE_WRITE_WARN.format(n=len(lines))
+    "Yield each exhash write target, or None when it isn't known statically."
+    try: tree = ast.parse(code)
+    except SyntaxError:
+        try: tree = ast.parse('\n'.join('' if l.lstrip().startswith(('%', '!')) else l for l in code.splitlines()))
+        except SyntaxError: return
+    for n in ast.walk(tree):
+        if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _EXHASH_FNS and n.args): continue
+        fn, first = n.func.id, n.args[0]
+        default = first.value if fn != 'msg_exhash' and isinstance(first, ast.Constant) and isinstance(first.value, str) else None
+        skip = 0 if fn == 'file_exhash' and isinstance(first, ast.Tuple) else 2 if fn == 'cell_exhash' else 1
+        for cmd in n.args[skip:]:
+            if _is_print_cmd(cmd): continue
+            if fn != 'file_exhash' or not isinstance(cmd, ast.Tuple) or len(cmd.elts) < 2:
+                yield default
+                continue
+            src, op, *args = cmd.elts
+            kind, path = getattr(op, 'value', None), _addr_path(src, default)
+            if kind != 't': yield path
+            if kind in ('m', 't') and args: yield _addr_path(args[0], path)
 
 
 _LLM_DOC_NAMES = {'CLAUDE.md', 'GEMINI.md', 'AGENTS.md', 'SKILL.md', 'llms.txt', 'SETUP.md'}
@@ -143,15 +114,6 @@ def _is_llm_doc(path):
     return p.suffix.lower() == '.md' and bool(_LLM_DOC_DIRS & set(p.parts))
 
 
-def llm_doc_warn_msg(code):
-    "Advisory reminder when a clikernel `exec` cell writes to an LLM-facing doc, else None"
-    if not _is_write_cell(code): return None
-    targets = [t for t in _write_targets(code) if _is_llm_doc(t)]
-    if not targets: return None
-    seen = list(dict.fromkeys(targets))
-    return LLM_DOC_WARN.format(targets=', '.join(seen))
-
-
 _TEST_NAME_RE = re.compile(r'(?:^test_|_test\.|\.(?:test|spec)\.)')
 _MONKEYPATCH = re.compile(r'\bmonkeypatch\b')
 TEST_EDIT_WARN = 'Test file edit ({targets}). If `testing` skill (`SKILL.md`) is not already in context, read it now (skip if already in view). Default to no new test; reject template/config/YAML output assertions, trivial guards, wiring/orchestration, or already-covered logic.'
@@ -164,15 +126,24 @@ def _is_test_file(path):
     return 'tests' in p.parts or bool(_TEST_NAME_RE.search(p.name))
 
 
-def test_edit_warn_msg(code):
-    "Advisory reminder when a clikernel `exec` cell writes to a test file, escalating on `monkeypatch`, else None"
-    if not _is_write_cell(code): return None
-    targets = [t for t in _write_targets(code) if _is_test_file(t)]
-    if not targets: return None
-    ts = ', '.join(dict.fromkeys(targets))
-    parts = [MONKEYPATCH_WARN.format(targets=ts)] if _MONKEYPATCH.search(code) else []
-    parts.append(TEST_EDIT_WARN.format(targets=ts))
-    return '\n'.join(parts)
+def _kernel_warnings(code):
+    lines = [l.strip() for l in code.splitlines() if l.strip()]
+    if not lines: return
+    s = '' if lines[0].startswith(_KSKIP_MAGICS) else _strip_code(code)
+    if msg := _read_warning(s): yield msg
+    edits = list(_write_targets(code)) if 'exhash' in s else []
+    if not (edits or lines[0].startswith(_KWRITE_MAGIC) or _KWRITE.search(s)): return
+
+    paths = [next(g for g in m.groups() if g) for m in _WRITE_TARGET.finditer(code)]
+    targets = dict.fromkeys(p for p in paths + edits if p)
+    if len(lines) >= int(os.environ.get('AAI_LARGE_WRITE_LINES', LARGE_WRITE_LINES)):
+        if not targets or any(Path(p).suffix.lower() not in _DOC_EXTS for p in targets):
+            yield LARGE_WRITE_WARN.format(n=len(lines))
+    if docs := ', '.join(filter(_is_llm_doc, targets)): yield LLM_DOC_WARN.format(targets=docs)
+    if tests := ', '.join(filter(_is_test_file, targets)):
+        msg = TEST_EDIT_WARN.format(targets=tests)
+        if _MONKEYPATCH.search(code): msg = MONKEYPATCH_WARN.format(targets=tests) + '\n' + msg
+        yield msg
 
 
 Q_NOTICE = 'This looks like a question. Claude Code bug: a tool call after answer text hides the answer. End the turn with the answer. Most questions need no tool call.'
@@ -202,19 +173,24 @@ def prompt_notices(prompt, q_notice=Q_NOTICE):
     return out
 
 
-def synthetic_resume(path):
-    "The last compact boundary's epoch time when the transcript compacted after its last SessionStart delivery (this 'resume' rebuilt a compacted context), else None"
+def _events(path):
     p = Path(path)
-    if not p.is_file(): return None
-    b = s = -1
-    bt = None
-    for i, line in enumerate(p.open()):
-        try: r = json.loads(line)
-        except json.JSONDecodeError: continue
-        if r.get('type') == 'system' and r.get('subtype') == 'compact_boundary': b, bt = i, r.get('timestamp')
-        if r.get('type') == 'attachment' and r.get('attachment', {}).get('hookEvent') == 'SessionStart': s = i
-    if b > s:  # a boundary without a timestamp reads as "now", disabling the age guard so the reset stays unconditional
-        return datetime.fromisoformat(bt.replace('Z', '+00:00')).timestamp() if bt else datetime.now().timestamp()
+    if not p.is_file(): return
+    with p.open() as lines:
+        for line in lines:
+            try: yield json.loads(line)
+            except json.JSONDecodeError: continue
+
+
+def synthetic_resume(path):
+    "The last compact boundary's epoch time when no SessionStart followed it, else None"
+    boundary = None
+    for r in _events(path):
+        if r.get('type') == 'system' and r.get('subtype') == 'compact_boundary': boundary = r
+        if r.get('type') == 'attachment' and (r.get('attachment') or {}).get('hookEvent') == 'SessionStart': boundary = None
+    if boundary:
+        ts = boundary.get('timestamp')
+        return datetime.fromisoformat(ts.replace('Z', '+00:00')).timestamp() if ts else datetime.now().timestamp()
 
 
 _COMPACT_RELOAD = 're-read all task skills and pyskills (`doc()`) referenced before compaction, plus all referenced `README`/`DEV` files'
@@ -263,10 +239,12 @@ def claude_session_start(o):
     if msg := _nb_msg(d): print(msg)
 
 
+def _emit_context(event, msg):
+    print(json.dumps(dict(hookSpecificOutput=dict(hookEventName=event, additionalContext=msg))))
+
+
 def _prompt_submit(o, q_notice):
-    ns = prompt_notices(o.get('prompt') or '', q_notice)
-    if ns: print(json.dumps(dict(hookSpecificOutput=dict(
-        hookEventName='UserPromptSubmit', additionalContext='\n'.join(ns)))))
+    if ns := prompt_notices(o.get('prompt') or '', q_notice): _emit_context('UserPromptSubmit', '\n'.join(ns))
 
 
 def claude_prompt_submit(o):
@@ -294,7 +272,7 @@ def claude_block_native_edit(o):
 
 def claude_subagent_start(o):
     "SubagentStart: tell forks to ignore the boilerplate Claude Code wraps around their directive"
-    if o.get('agent_type') == 'fork': print(json.dumps(dict(hookSpecificOutput=dict(hookEventName='SubagentStart', additionalContext=FORK_MSG))))
+    if o.get('agent_type') == 'fork': _emit_context('SubagentStart', FORK_MSG)
 
 
 AIR_ROUNDS, AIR_RENUDGE, AIR_SUBSTANCE = 8, 5, 100
@@ -310,12 +288,8 @@ def _clip(s):
 
 def last_request(path):
     "The person's latest message in transcript `path`, quoted, plus the message it answered when it is under AIR_SHORT words; None if absent"
-    p = Path(path)
-    if not p.is_file(): return None
     said = asked = answered = None
-    for line in p.open():
-        try: r = json.loads(line)
-        except json.JSONDecodeError: continue
+    for r in _events(path):
         c = (r.get('message') or {}).get('content')
         texts = [c] if isinstance(c, str) else [b.get('text') or '' for b in c or [] if b.get('type') == 'text']
         if r.get('type') == 'assistant':
@@ -350,13 +324,22 @@ def _state_file(kind, sid):
     return _state_dir(kind)/f'{sid}.json'
 
 
+def _load_state(f, **defaults):
+    try: st = json.loads(f.read_text())
+    except (OSError, ValueError): return defaults
+    if not isinstance(st, dict): return defaults
+    return {k: st.get(k, d) for k, d in defaults.items()}
+
+
+def _save_state(f, state):
+    tmp = f.with_suffix(f'.{os.getpid()}.tmp')   # concurrent hook processes share this file
+    tmp.write_text(json.dumps(state))
+    tmp.replace(f)
+
 def claude_air(o):
     "UserPromptSubmit/MessageDisplay/PostToolBatch: nudge after AIR_ROUNDS tool rounds with no substantive text"
     f = _state_file('air', o.get('session_id', ''))
-    try: st = json.loads(f.read_text())
-    except (OSError, ValueError): st = {}   # missing, torn by a concurrent writer, or otherwise unreadable: start fresh
-    if not isinstance(st, dict): st = {}
-    st = {k: st.get(k, d) for k, d in dict(rounds=0, nudged=0, mid='', midlen=0).items()}
+    st = _load_state(f, rounds=0, nudged=0, mid='', midlen=0)
     ev = o['hook_event_name']
     if ev == 'UserPromptSubmit': st.update(rounds=0, nudged=0)
     elif ev == 'MessageDisplay':
@@ -370,43 +353,32 @@ def claude_air(o):
             tp, aid = Path(o.get('transcript_path', '')), o.get('agent_id')
             sub = tp.parent/tp.stem/'subagents'/f'agent-{aid}.jsonl'   # subagent hooks get the parent's transcript_path
             q = last_request(sub if aid and sub.is_file() else tp)
-            print(json.dumps(dict(hookSpecificOutput=dict(
-                hookEventName='PostToolBatch', additionalContext=AIR_MSG.format(st['rounds'], f': {q}' if q else '')))))
-    tmp = f.with_suffix(f'.{os.getpid()}.tmp')   # concurrent hook processes share this file: atomic replace, never a torn write
-    tmp.write_text(json.dumps(st))
-    tmp.replace(f)
+            _emit_context('PostToolBatch', AIR_MSG.format(st['rounds'], f': {q}' if q else ''))
+    _save_state(f, st)
 
 
 SLOP_WORST, SLOP_DENSITY, SLOP_WORDS, SLOP_TOP = 15, 15, 40, 8
 SLOP_MSG = "Your previous turn's final message was marked as likely unacceptable and unreadable by slopometer. It scored density {d} (flag threshold {t}), worst finding {w}. If you have not done so yet, read the docs writing pyskill and stick to it rigorously in the future.\n{rows}"
 
 
-_SLOP_KEYS = dict(mid='', buf='', last='', lastmid='', done='')
-
-def _slop_state(f):
-    try: st = json.loads(f.read_text())
-    except (OSError, ValueError): st = {}
-    if not isinstance(st, dict): st = {}
-    return {k: st.get(k, d) for k, d in _SLOP_KEYS.items()}
-
 def _slop_report(txt):
-    "Zero or one scored-message notices for `txt`, applying the env-tunable thresholds"
-    if len(txt.split()) < int(os.environ.get('SLOP_WORDS', SLOP_WORDS)): return []
+    "Scored-message notice, if any, for `txt`, applying the env-tunable thresholds"
+    if len(txt.split()) < int(os.environ.get('SLOP_WORDS', SLOP_WORDS)): return None
     from shutil import which
-    if not which('slopometer'): return []
+    if not which('slopometer'): return None
     import subprocess
     r = subprocess.run(['slopometer', '--json', '--min-words', '0'], input=txt, capture_output=True, text=True, timeout=60)
-    if r.returncode: return []
+    if r.returncode: return None
     [j] = json.loads(r.stdout)
     worst_min = int(os.environ.get('SLOP_WORST', SLOP_WORST))
     dens_min = float(os.environ.get('SLOP_DENSITY', SLOP_DENSITY))
-    if not (j['worst'] >= worst_min or j['density'] >= dens_min): return []
+    if not (j['worst'] >= worst_min or j['density'] >= dens_min): return None
     def row(f):
         tl = f" (tell {f['tell']})" if f['tell'] is not None else ''
         adv = f" {f['advice']}" if f.get('advice') else ''
         return f"[{f['weight']}] {f['rule']}{tl}: {f['text']!r}{adv}"
     rows = '\n'.join(row(f) for f in j['findings'][:SLOP_TOP])
-    return [SLOP_MSG.format(d=j['density'], t=dens_min, w=j['worst'], rows=rows)]
+    return SLOP_MSG.format(d=j['density'], t=dens_min, w=j['worst'], rows=rows)
 
 
 def claude_slop(o):
@@ -414,25 +386,16 @@ def claude_slop(o):
     try:
         if o.get('agent_id'): return
         f = _state_file('slop', o.get('session_id', ''))
-        st = _slop_state(f)
+        st = _load_state(f, mid="", buf="", last="", lastmid="", done="")
         if o['hook_event_name'] == 'MessageDisplay':
             if o.get('message_id') != st['mid']: st.update(mid=o.get('message_id'), buf='')
             st['buf'] += o.get('delta') or ''
             if o.get('final'): st['last'], st['lastmid'] = st['buf'], st['mid']
-            tmp = f.with_suffix(f'.{os.getpid()}.tmp')
-            tmp.write_text(json.dumps(st))
-            tmp.replace(f)
-            return
-        notes = []
-        txt, fresh = st['last'], st['lastmid'] != st['done']
-        if txt and fresh:
+            _save_state(f, st)
+        elif st['last'] and st['lastmid'] != st['done']:
             st['done'] = st['lastmid']
-            tmp = f.with_suffix(f'.{os.getpid()}.tmp')
-            tmp.write_text(json.dumps(st))
-            tmp.replace(f)
-            notes += _slop_report(txt)
-        if notes: print(json.dumps(dict(hookSpecificOutput=dict(
-            hookEventName='UserPromptSubmit', additionalContext='\n'.join(notes)))))
+            _save_state(f, st)
+            if msg := _slop_report(st['last']): _emit_context('UserPromptSubmit', msg)
     except Exception as e: print(f'[slop] fail-open: {e!r}', file=sys.stderr)
 
 
@@ -446,7 +409,7 @@ CODEX_COMPACT_MSG = f'Post-compaction (a summary does not count as in full). Bef
 def codex_orientation(o):
     "codex SessionStart(compact): inject post-compaction kernel/pyskills bootstrap notice"
     if o.get('source') == 'compact':
-        print(json.dumps(dict(hookSpecificOutput=dict(hookEventName='SessionStart', additionalContext=CODEX_COMPACT_MSG.format(boot=_boot_str())))))
+        _emit_context('SessionStart', CODEX_COMPACT_MSG.format(boot=_boot_str()))
 
 
 def _agy_inject(*msgs): print(json.dumps(dict(injectSteps=[dict(systemMessage=dict(systemMessage=m)) for m in msgs]) if msgs else {}))
@@ -456,15 +419,10 @@ AGY_COMPACT_MSG = f'Post-compaction (a summary does not count as in full). Befor
 
 
 def _agy_last_steps(path):
-    p = Path(path)
-    if not p.is_file(): return None, None
     user = cp = None
-    for line in p.open():
-        try: r = json.loads(line)
-        except json.JSONDecodeError: continue
-        t = r.get('type')
-        if t == 'USER_INPUT': user = r.get('step_index')
-        elif t == 'CHECKPOINT': cp = r.get('step_index')
+    for r in _events(path):
+        if r.get('type') == 'USER_INPUT': user = r.get('step_index')
+        elif r.get('type') == 'CHECKPOINT': cp = r.get('step_index')
     return user, cp
 
 
@@ -480,18 +438,16 @@ def agy_prompt_submit(o):
     cid = o.get('conversationId') or ''
     step, cp = _agy_last_steps(o.get('transcriptPath') or '')
     key = step if step is not None else o.get('initialNumSteps')
-    st = {}
     if cid:
         f = _state_file('agy-prompt', cid)
-        try: st = json.loads(f.read_text())
-        except (OSError, ValueError): st = {}
-    new_turn = bool(prompt.strip()) and (not cid or st.get('seen') != key)
-    compact = bool(cid) and cp is not None and st.get('cp') != cp
+        st = _load_state(f, seen=None, cp=None)
+    new_turn = bool(prompt.strip()) and (not cid or st['seen'] != key)
+    compact = bool(cid) and cp is not None and st['cp'] != cp
     if not new_turn and not compact: return _agy_inject()
     if cid:
-        tmp = f.with_suffix(f'.{os.getpid()}.tmp')
-        tmp.write_text(json.dumps(dict(seen=key if new_turn else st.get('seen'), cp=cp if compact else st.get('cp'))))
-        tmp.replace(f)
+        if new_turn: st['seen'] = key
+        if compact: st['cp'] = cp
+        _save_state(f, st)
     msgs = [AGY_COMPACT_MSG.format(boot=_boot_str())] if compact else []
     if new_turn and (ns := prompt_notices(prompt, Q_NOTICE_CODEX)): msgs.append('\n'.join(ns))
     _agy_inject(*msgs)
@@ -525,15 +481,12 @@ def agy_kernel_warn(o):
         tc = o.get('toolCall') or {}
         args = tc.get('args') or {}
         srv = args.get('ServerName') or ''
-        if tc.get('name') == 'call_mcp_tool' and (srv == 'clikernel' or srv.endswith('_clikernel')) and args.get('ToolName') == 'exec':
-            code = (args.get('Arguments') or {}).get('code') or ''
-            if cid and (ms := [m for m in (kernel_warn_msg(code), large_write_warn_msg(code), llm_doc_warn_msg(code), test_edit_warn_msg(code)) if m]):
-                tid = re.sub(r'[^a-zA-Z0-9_-]', '_', str(tc.get('id') or os.getpid()))
-                f = _state_file('agy-kwarn', f'{cid}__{tid}')
-                tmp = f.with_suffix(f'.{os.getpid()}.tmp')
-                tmp.write_text(json.dumps('\n\n'.join(ms)))
-                tmp.replace(f)
-        print('{}')
+        if not cid or tc.get('name') != 'call_mcp_tool' or args.get('ToolName') != 'exec': return _agy_inject()
+        if srv != 'clikernel' and not srv.endswith('_clikernel'): return _agy_inject()
+        if msg := '\n\n'.join(_kernel_warnings((args.get('Arguments') or {}).get('code') or '')):
+            tid = re.sub(r'[^a-zA-Z0-9_-]', '_', str(tc.get('id') or os.getpid()))
+            _save_state(_state_file('agy-kwarn', f'{cid}__{tid}'), msg)
+        _agy_inject()
     elif ev in ('PostInvocation', 'PreInvocation'):
         if not cid: return _agy_inject()
         msgs = []
