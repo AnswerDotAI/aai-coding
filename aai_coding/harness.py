@@ -62,12 +62,20 @@ _WRITE_TARGET = re.compile(
 LARGE_WRITE_WARN = 'Large code write ({n} non-blank lines) in clikernel exec. STOP and check before continuing: does this reproduce a dependency or sibling package, bridge a missing upstream API, or work around a missing install, tool, permission, or slice boundary? If so, stop and ask the user (or @coordinator) for the upstream fix or permission instead of shipping a workaround. Otherwise check for bloat and duplication (`code-review` skill).'
 
 
-def _is_print_cmd(n):
-    if not (isinstance(n, ast.Tuple) and len(n.elts) >= 2 and isinstance(n.elts[1], ast.Constant)): return False
-    op = n.elts[1].value
-    if op == 'p': return len(n.elts) == 2
-    return (op in ('g', 'g!', 'v') and len(n.elts) == 4 and isinstance(n.elts[3], ast.Tuple)
-        and len(n.elts[3].elts) == 1 and getattr(n.elts[3].elts[0], 'value', None) == 'p')
+def _cmd_targets(fn, first, cmds):
+    default = getattr(first, 'value', None)
+    if fn=='msg_exhash' or not isinstance(default,str): default = None
+    if fn=='cell_exhash': cmds = cmds[1:]
+    if fn=='file_exhash' and isinstance(first, (ast.Tuple,ast.Starred)): cmds.insert(0, first)
+    for cmd in cmds:
+        match cmd:
+            case ast.Tuple([_,ast.Constant('p')]): continue
+            case ast.Tuple([_,ast.Constant('g'|'g!'|'v'),_,ast.Tuple([ast.Constant('p')])]): continue
+            case ast.Tuple([src,op,*args]) if fn=='file_exhash':
+                kind, path = getattr(op, 'value', None), _addr_path(src, default)
+                if kind!='t': yield path
+                if kind in ('m', 't') and args: yield _addr_path(args[0], path)
+            case _: yield default
 
 
 def _addr_path(node, default):
@@ -84,19 +92,10 @@ def _write_targets(code):
         try: tree = ast.parse('\n'.join('' if l.lstrip().startswith(('%', '!')) else l for l in code.splitlines()))
         except SyntaxError: return
     for n in ast.walk(tree):
-        if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _EXHASH_FNS and n.args): continue
-        fn, first = n.func.id, n.args[0]
-        default = first.value if fn != 'msg_exhash' and isinstance(first, ast.Constant) and isinstance(first.value, str) else None
-        skip = 0 if fn == 'file_exhash' and isinstance(first, ast.Tuple) else 2 if fn == 'cell_exhash' else 1
-        for cmd in n.args[skip:]:
-            if _is_print_cmd(cmd): continue
-            if fn != 'file_exhash' or not isinstance(cmd, ast.Tuple) or len(cmd.elts) < 2:
-                yield default
-                continue
-            src, op, *args = cmd.elts
-            kind, path = getattr(op, 'value', None), _addr_path(src, default)
-            if kind != 't': yield path
-            if kind in ('m', 't') and args: yield _addr_path(args[0], path)
+        match n:
+            case ast.Call(func=ast.Name(id=fn) | ast.Attribute(attr=fn), args=[first,*rest]) if fn in _EXHASH_FNS:
+                if any(k.arg=='inplace' and getattr(k.value, 'value', None) is False for k in n.keywords): continue
+                yield from _cmd_targets(fn, first, rest)
 
 
 _LLM_DOC_NAMES = {'CLAUDE.md', 'GEMINI.md', 'AGENTS.md', 'SKILL.md', 'llms.txt', 'SETUP.md'}
@@ -286,21 +285,25 @@ def _clip(s):
     return s if len(s) <= AIR_QUOTE else s[:AIR_QUOTE-3] + '...'
 
 
+def _directive(t):
+    if t.startswith('<fork-boilerplate>'): t = t.split('Your directive:', 1)[-1].strip()
+    if not t.startswith(_NOT_PROMPT): return t
+
+
 def last_request(path):
     "The person's latest message in transcript `path`, quoted, plus the message it answered when it is under AIR_SHORT words; None if absent"
     said = asked = answered = None
     for r in _events(path):
-        c = (r.get('message') or {}).get('content')
-        texts = [c] if isinstance(c, str) else [b.get('text') or '' for b in c or [] if b.get('type') == 'text']
-        if r.get('type') == 'assistant':
-            if texts: said = texts[-1]
-            continue
-        a = r.get('attachment') or {}
-        if r.get('type') == 'attachment' and a.get('type') == 'queued_command': texts = [a.get('prompt') or '']
-        elif r.get('type') != 'user' or r.get('isMeta'): continue
-        for t in texts:
-            if t.startswith('<fork-boilerplate>'): t = t.split('Your directive:', 1)[-1]
-            if t.strip() and not t.lstrip().startswith(_NOT_PROMPT): asked, answered = t, said
+        match r:
+            case {'type':'attachment', 'attachment':{'type':'queued_command', 'prompt':c}}: role = 'user'
+            case {'type':('assistant'|'user') as role, 'message':{'content':c}}:
+                if role=='user' and r.get('isMeta'): continue
+            case _: continue
+        texts = [c] if isinstance(c, str) else (b.get('text') for b in c or [] if b.get('type')=='text')
+        if role=='user': texts = (_directive(t.strip()) for t in texts if t)
+        if not (msg := ' '.join(filter(None, texts)).strip()): continue
+        if role=='assistant': said = msg
+        else: asked, answered = msg, said
     if asked is None: return None
     q = f'"{_clip(asked)}"'
     if answered and len(asked.split()) < AIR_SHORT: q += f' (replying to your message: "{_clip(answered)}")'
