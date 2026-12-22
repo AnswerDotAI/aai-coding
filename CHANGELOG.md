@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.8
+
+### Bug Fixes
+
+- Fix exhash edit warnings and preserve context for short Claude replies ([#63](https://github.com/AnswerDotAI/aai-coding/pull/63)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.7
 
 ### Bug Fixes
