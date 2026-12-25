@@ -1,7 +1,7 @@
 "Hook implementations for the team harness, installed as the `aai-hook` CLI. Each subcommand is registered in a harness's hook config (Claude Code settings.json, codex hooks.json, or Antigravity hooks.json) and reads the hook event's JSON payload from stdin. See SETUP.md for the wiring."
 # - title: Harness hooks CLI (aai-hook)
 
-import ast, io, json, os, re, sys, tokenize, tomllib
+import ast, json, os, re, sys, tomllib
 from datetime import datetime
 from pathlib import Path
 
@@ -19,46 +19,25 @@ def bash_guard_msg(cmd):
     return NO_TRUNCATE if _TRUNC.search(cmd) else None
 
 
-_KWALK = re.compile(r'(?:\.(?:iterdir|glob|rglob)|\bos\.(?:listdir|walk))\s*\(')
-_KREAD = re.compile(r'\.read_text\s*\(')
-_KSKIP_MAGICS = ('%%exhash', '%%add_msg', '%%writefile', '%%bash')
-_KIGNORED_TOKS = {tokenize.STRING, tokenize.COMMENT, getattr(tokenize, 'FSTRING_MIDDLE', -1)}
 KERNEL_WARN_CTA = 'You used a function that has better replacements in the provided tooling. Check that `list_pyskills()` has been called in this session and that you have read `doc()` on the relevant pyskills and functions, internalizing how they are more ergonomic, complete, and consistent than ad hoc hackery.'
 
 
-def _strip_code(code):
-    "Drop string literals and comments from `code` so edits, searches, and comments do not trigger warnings"
-    out, prev = [], False
-    try:
-        for tok in tokenize.generate_tokens(io.StringIO(code).readline):
-            if tok.type in _KIGNORED_TOKS: continue
-            w = tok.type in (tokenize.NAME, tokenize.NUMBER)
-            if w and prev: out.append(' ')
-            out.append(tok.string)
-            prev = w
-    except tokenize.TokenError: pass
-    return ''.join(out)
-
-
-def _read_warning(s):
+def _read_warning(hit, read):
     hints = []
-    if m := _KWALK.search(s):
-        hit = re.sub(r'\s+', '', m.group(0)) + ')'
+    if hit:
         hints.append(f'Ad hoc directory walk (`{hit}`) in clikernel exec: use `ls()` or `fd()` from `rgapi` instead.')
-    if _KREAD.search(s):
+    if read:
         hints.append('Ad hoc file read (`.read_text()`) in clikernel exec: use `open_doc()` (outline first, then `.view()`) or `lnhashview_file()` from `exhash` instead.')
     return '\n'.join([*hints, KERNEL_WARN_CTA]) if hints else None
 
 
 LARGE_WRITE_LINES = 60
-_KWRITE = re.compile(r'(?:\b(?:create_file|create_dlg|add_msg|add_msgs|write_nb|file_replace_lines|msg_replace_lines|cell_replace_lines|file_str_replace|file_strs_replace|file_insert_line)|\.write_text)\s*\(')
+_FILE_WRITES = {'create_file','create_dlg','file_replace_lines','cell_replace_lines','file_str_replace','file_strs_replace','file_insert_line'}
 _EXHASH_FNS = {'file_exhash', 'cell_exhash', 'msg_exhash'}
 _EXHASH_ADDR = re.compile(r':(?:[$%]|\d+\|[A-Za-z0-9_-]{2}\||\d+(?:,|$))')
 _KWRITE_MAGIC = ('%%exhash', '%%writefile', '%%add_msg')
 _DOC_EXTS = {'.md', '.txt', '.json', '.toml', '.yaml', '.yml', '.csv', '.svg', '.lock'}
-_WRITE_TARGET = re.compile(
-    r'''(?:^%%(?:exhash|writefile)\s+(?:-\w+\s+)*['"]?([^\s'"]+)|\b(?:create_file|create_dlg|file_replace_lines|cell_replace_lines|file_str_replace|file_strs_replace|file_insert_line)\s*\(\s*['"]([^'"]+)['"]|Path\s*\(\s*['"]([^'"]+)['"]\s*\)\s*\.write_text\s*\()''',
-    re.M)
+_MAGIC_TARGET = re.compile(r'''%%(?:exhash|writefile)\s+(?:-\w+\s+)*['"]?([^\s'"]+)''')
 LARGE_WRITE_WARN = 'Large code write ({n} non-blank lines) in clikernel exec. STOP and check before continuing: does this reproduce a dependency or sibling package, bridge a missing upstream API, or work around a missing install, tool, permission, or slice boundary? If so, stop and ask the user (or @coordinator) for the upstream fix or permission instead of shipping a workaround. Otherwise check for bloat and duplication (`code-review` skill).'
 
 
@@ -85,17 +64,32 @@ def _addr_path(node, default):
     return path.rsplit(':', 1)[0] if '.ipynb:' in path else path
 
 
-def _write_targets(code):
-    "Yield each exhash write target, or None when it isn't known statically."
+def _kernel_ops(code):
+    "Find directory walks, file reads and write targets in Python calls. Unknown target paths are None."
     try: tree = ast.parse(code)
     except SyntaxError:
         try: tree = ast.parse('\n'.join('' if l.lstrip().startswith(('%', '!')) else l for l in code.splitlines()))
-        except SyntaxError: return
+        except SyntaxError: return None, False, []
+    walk,read,writes = None,False,[]
     for n in ast.walk(tree):
-        match n:
-            case ast.Call(func=ast.Name(id=fn) | ast.Attribute(attr=fn), args=[first,*rest]) if fn in _EXHASH_FNS:
-                if any(k.arg=='inplace' and getattr(k.value, 'value', None) is False for k in n.keywords): continue
-                yield from _cmd_targets(fn, first, rest)
+        if not isinstance(n, ast.Call): continue
+        match n.func:
+            case ast.Attribute(attr='read_text'): read = True
+            case ast.Attribute(attr='iterdir'|'glob'|'rglob'): walk = walk or f'.{n.func.attr}()'
+            case ast.Attribute(ast.Name('os'), 'listdir'|'walk'): walk = walk or f'os.{n.func.attr}()'
+            case ast.Attribute(base, 'write_text'):
+                match base:
+                    case ast.Call(ast.Name('Path'), [ast.Constant(str(path))]): writes.append(path)
+                    case _: writes.append(None)
+            case ast.Name(fn) | ast.Attribute(_, fn):
+                if fn in _EXHASH_FNS and n.args:
+                    if any(k.arg=='inplace' and getattr(k.value, 'value', None) is False for k in n.keywords): continue
+                    writes.extend(_cmd_targets(fn, n.args[0], n.args[1:]))
+                elif fn in _FILE_WRITES:
+                    path = getattr(n.args[0], 'value', None) if n.args else None
+                    writes.append(path if isinstance(path, str) else None)
+                elif fn in ('add_msg','add_msgs','write_nb','msg_replace_lines'): writes.append(None)
+    return walk,read,writes
 
 
 _LLM_DOC_NAMES = {'CLAUDE.md', 'GEMINI.md', 'AGENTS.md', 'SKILL.md', 'llms.txt', 'SETUP.md'}
@@ -128,13 +122,15 @@ def _is_test_file(path):
 def _kernel_warnings(code):
     lines = [l.strip() for l in code.splitlines() if l.strip()]
     if not lines: return
-    s = '' if lines[0].startswith(_KSKIP_MAGICS) else _strip_code(code)
-    if msg := _read_warning(s): yield msg
-    edits = list(_write_targets(code)) if 'exhash' in s else []
-    if not (edits or lines[0].startswith(_KWRITE_MAGIC) or _KWRITE.search(s)): return
-
-    paths = [next(g for g in m.groups() if g) for m in _WRITE_TARGET.finditer(code)]
-    targets = dict.fromkeys(p for p in paths + edits if p)
+    if lines[0].startswith('%%bash'): return
+    if lines[0].startswith(_KWRITE_MAGIC):
+        m = _MAGIC_TARGET.match(lines[0])
+        edits = [m[1] if m else None]
+    else:
+        walk,read,edits = _kernel_ops(code)
+        if msg := _read_warning(walk, read): yield msg
+    if not edits: return
+    targets = dict.fromkeys(p for p in edits if p)
     if len(lines) >= int(os.environ.get('AAI_LARGE_WRITE_LINES', LARGE_WRITE_LINES)):
         if not targets or any(Path(p).suffix.lower() not in _DOC_EXTS for p in targets):
             yield LARGE_WRITE_WARN.format(n=len(lines))
