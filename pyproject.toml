@@ -13,7 +13,7 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
 ]
-version = "0.1.10"
+version = "0.1.11"
 
 [project.entry-points.pyskills]
 harness_docs = "aai_coding.harness_docs"
