@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.10
+
+### Bug Fixes
+
+- Avoid warnings about test-file edits inside quoted examples ([#65](https://github.com/AnswerDotAI/aai-coding/pull/65)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.9
 
 ### Bug Fixes
