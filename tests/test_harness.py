@@ -19,6 +19,8 @@ def test_kernel_warnings():
     assert list(_kernel_warnings('p.read_text()'))
     assert list(_kernel_warnings("create_file('tests/demo.py', '...')"))
     assert not list(_kernel_warnings("%%writefile notes.md\np.read_text()"))
+    assert list(_kernel_warnings('%%exhash "my app/tests/example.py" % c'))
+    assert list(_kernel_warnings('%%writefile -- tests/example.py'))
 
 
 def test_last_request(tmp_path):
