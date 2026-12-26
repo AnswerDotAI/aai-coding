@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.11
+
+### New Features
+
+- Add Antigravity run_command guard and ck guidance for swarm workers ([#66](https://github.com/AnswerDotAI/aai-coding/pull/66)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.10
 
 ### Bug Fixes
