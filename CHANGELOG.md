@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.12
+
+### Bug Fixes
+
+- Recognize quoted paths and writefile options in kernel edit warnings ([#67](https://github.com/AnswerDotAI/aai-coding/pull/67)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.11
 
 ### New Features
