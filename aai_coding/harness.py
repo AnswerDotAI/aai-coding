@@ -9,14 +9,36 @@ __all__ = ['main']
 
 NO_TRUNCATE = 'Output pipe truncates below 20 lines. Drop the pipe or keep >=20: truncation is decided before the output exists, so keep enough to diagnose surprises.'
 NO_STDERR_MERGE = 'Do not merge stderr into stdout with 2>&1. Run the command bare: the harness pushes large output to a file by itself, and stderr kept separate makes a crash unmissable.'
-_TRUNC = re.compile(r'\|\s*(?:tail|head)(?:\s+(?:-n\s*)?-?(?:[1-9]|1[0-9])\b|(?=\s*(?:$|[|;&\n)>#])))')
+NO_SHELL_PYTHON = "Do not run python in the shell. Use clikernel MCP (`exec`) or, without MCP (e.g. swarm workers), `ck` (`ck exec`, `ck <<'PY'`)."
+NO_UV_RUN = 'Do not run `uv run` in the workspace (it creates stray .venv/uv.lock files). The workspace .venv is already active; run CLIs directly or use `clikernel` / `ck` for Python.'
 _MERGE = re.compile(r'2>\s*&\s*1')
+_PY_BIN = re.compile(r'python(?:\d+(?:\.\d+)*)?')
+_LINES_OPT = re.compile(r'(?:(?:-n ?|--lines[= ])([+-]?)|-)(\d+)')
+
+
+def _short_pipe(toks):
+    if (cmd := os.path.basename(toks[0])) not in ('head', 'tail'): return False
+    if not (args := [a for a in toks[1:] if a != '-']): return True
+    if not (m := _LINES_OPT.fullmatch(' '.join(args))): return False
+    return (cmd, m[1]) not in (('tail', '+'), ('head', '-')) and int(m[2]) < 20
 
 
 def bash_guard_msg(cmd):
-    "The objection `cmd` earns - a sub-20-line head/tail pipe, or a 2>&1 stderr merge - else None"
-    if _MERGE.search(cmd): return NO_STDERR_MERGE
-    return NO_TRUNCATE if _TRUNC.search(cmd) else None
+    "The objection `cmd` earns - shell python, uv run, a 2>&1 stderr merge, or a sub-20-line head/tail pipe - else None"
+    try:
+        from safecmd.bashxtract import extract_commands
+        cmds, ops, _ = extract_commands(cmd)
+    except Exception: return None
+    for toks in cmds:
+        name = os.path.basename(toks[0])
+        if _PY_BIN.fullmatch(name): return NO_SHELL_PYTHON
+        if name == 'uv':
+            i = 1
+            while i < len(toks) and toks[i].startswith('-'): i += 2 if toks[i] in ('-C', '--directory', '--project') else 1
+            if i < len(toks) and toks[i] == 'run': return NO_UV_RUN
+    if '|&' in ops or ('>&' in ops and _MERGE.search(cmd)): return NO_STDERR_MERGE
+    if '|' in ops and any(_short_pipe(c) for c in cmds[1:]): return NO_TRUNCATE
+    return None
 
 
 KERNEL_WARN_CTA = 'You used a function that has better replacements in the provided tooling. Check that `list_pyskills()` has been called in this session and that you have read `doc()` on the relevant pyskills and functions, internalizing how they are more ergonomic, complete, and consistent than ad hoc hackery.'
@@ -256,7 +278,7 @@ def codex_prompt_submit(o):
 
 
 def claude_bash_guard(o):
-    "PreToolUse(Bash): reject output-truncating pipes"
+    "PreToolUse(Bash): reject shell python, uv run, stderr merges, and output-truncating pipes"
     if m := bash_guard_msg(o.get('tool_input', {}).get('command') or ''):
         print(m, file=sys.stderr)
         sys.exit(2)
@@ -478,6 +500,13 @@ def agy_swarm_guard(o):
         if not args.get('fork'): return print(json.dumps(dict(decision='force_ask', reason=SWARM_FORK_MSG)))
         if any(_bad_fork_brief(s) for s in [args.get('brief'), *(args.get('tasks') or ())]):
             return print(json.dumps(dict(decision='deny', reason=SWARM_BRIEF_MSG)))
+    print(json.dumps(dict(decision='allow')))
+
+
+def agy_run_guard(o):
+    "Antigravity PreToolUse(run_command): reject shell python, uv run, stderr merges, and output-truncating pipes"
+    cmd = ((o.get('toolCall') or {}).get('args') or {}).get('CommandLine') or ''
+    if m := bash_guard_msg(cmd): return print(json.dumps(dict(decision='deny', reason=m)))
     print(json.dumps(dict(decision='allow')))
 
 

@@ -37,7 +37,7 @@ Tool|Role
 
 - focus, not boundaries: inherited history is read-only (`main` owns prior plans; never repeat `main`'s work); assignment is a loose focus area, NEVER a boundary — read callers, callees, and sibling repos freely to understand the full causal chain
 - 5 whys, no local workarounds: trace every bug, friction, or complexity-adding constraint to root cause and real owner; NEVER add a local workaround when removing the constraint or feature, or changing another API, might be cleaner
-- Python: `create(kernel="py")` for own `clikernel`; never `python -c`
+- Python: own `clikernel` (`create(kernel="py")` with `call_mcp_tool`, else `ck` via `run_command`; `ck close` when done); never shell `python` or `uv run`
 - edits and escalation: stale `exhash` → re-view, re-apply; respect named build or export owner; tool friction and bugs outrank focus. Bug fix without substantive complexity → fix directly (sibling repos too, if unowned); substantive complexity, dropped constraint or feature, active owner conflict, gated, or uncertain → stop before local glue, post `@coordinator` with root cause and options, park
 - board: concise check-in replies (what changing and why); peer handoffs tag next peer only (`@name` = wakeup doorbell, never CC); `@coordinator` on `[done]`, blocker, or decision; cite prior posts by `#seq`, never copy-paste; helpers via `swarm(action="add")` (adder owns integrating, modelling, killing them)
 

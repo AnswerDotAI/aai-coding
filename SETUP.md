@@ -153,7 +153,7 @@ Event|Matcher|Command
     ]
   },
   "aai-coding": {
-    "PreToolUse": [{"matcher": "swarm", "hooks": [{"type": "command", "command": "<venv>/bin/aai-hook agy-swarm-guard"}]}],
+    "PreToolUse": [{"matcher": "swarm", "hooks": [{"type": "command", "command": "<venv>/bin/aai-hook agy-swarm-guard"}]}, {"matcher": "run_command", "hooks": [{"type": "command", "command": "<venv>/bin/aai-hook agy-run-guard"}]}],
     "PostToolUse": [{"matcher": "call_mcp_tool", "hooks": [{"type": "command", "command": "<venv>/bin/aai-hook agy-kernel-warn"}]}],
     "SessionStart": [{"type": "command", "command": "<venv>/bin/aai-hook agy-session-start"}],
     "PreInvocation": [{"type": "command", "command": "<venv>/bin/aai-hook agy-prompt-submit"}],

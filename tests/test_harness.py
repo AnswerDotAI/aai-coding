@@ -1,4 +1,5 @@
-from aai_coding.harness import _kernel_warnings, _kernel_ops, last_request
+from aai_coding.harness import (
+    NO_SHELL_PYTHON, NO_STDERR_MERGE, NO_TRUNCATE, NO_UV_RUN, _kernel_ops, _kernel_warnings, bash_guard_msg, last_request)
 
 
 def test_exhash_transfer():
@@ -30,3 +31,16 @@ def test_last_request(tmp_path):
 {"type":''')
     quote = last_request(p)
     assert '"Left"' in quote and 'Which? Left or right?' in quote and 'Ok' not in quote
+
+
+def test_bash_guard():
+    for cmd in ("ck <<'PY'\npython -c 1\nuv run pytest\n2>&1 | head -5\nPY", "echo 'python -c 1'", "command -v python ws-sync",
+        "echo hi >&2", "head -5 README.md", "cd foo && head -5 README.md | grep bar", "pytest -q | head -20",
+        "pytest -q | head -n -5", "pytest -q | tail -n +5", "ls **/*.py(.) | head -n -5", "uv sync", "uvx ruff check", "pytest -q"):
+        assert bash_guard_msg(cmd) is None, cmd
+    for cmd in ("python -c '1'", "/venv/bin/python3.13 - <<'PY'\n1\nPY", "FOO=1 python -m pytest", "time python3 f.py",
+        "echo $(python -c 1)", "python3 -c 1 | head -5"):
+        assert bash_guard_msg(cmd) == NO_SHELL_PYTHON, cmd
+    for cmd in ("uv run pytest", "uv --directory /tmp run python -c 1", "uv -q -C d run x"): assert bash_guard_msg(cmd) == NO_UV_RUN, cmd
+    for cmd in ("pytest -q 2>&1", "pytest -q |& cat", "pytest -q |& head -5"): assert bash_guard_msg(cmd) == NO_STDERR_MERGE, cmd
+    for cmd in ("pytest -q | head", "pytest -q | tail -n 10", "pytest -q | head -5 -", "pytest -q | head -n +5"): assert bash_guard_msg(cmd) == NO_TRUNCATE, cmd
