@@ -1,7 +1,7 @@
 "Hook implementations for the team harness, installed as the `aai-hook` CLI. Each subcommand is registered in a harness's hook config (Claude Code settings.json, codex hooks.json, or Antigravity hooks.json) and reads the hook event's JSON payload from stdin. See SETUP.md for the wiring."
 # - title: Harness hooks CLI (aai-hook)
 
-import ast, json, os, re, sys, tomllib
+import ast, json, os, re, shlex, sys, tomllib
 from datetime import datetime
 from pathlib import Path
 
@@ -59,13 +59,16 @@ _EXHASH_FNS = {'file_exhash', 'cell_exhash', 'msg_exhash'}
 _EXHASH_ADDR = re.compile(r':(?:[$%]|\d+\|[A-Za-z0-9_-]{2}\||\d+(?:,|$))')
 _KWRITE_MAGIC = ('%%exhash', '%%writefile', '%%add_msg')
 _DOC_EXTS = {'.md', '.txt', '.json', '.toml', '.yaml', '.yml', '.csv', '.svg', '.lock'}
-_MAGIC_TARGET = re.compile(r'''%%(?:exhash|writefile)\s+(?:-\w+\s+)*['"]?([^\s'"]+)''')
 LARGE_WRITE_WARN = 'Large code write ({n} non-blank lines) in clikernel exec. STOP and check before continuing: does this reproduce a dependency or sibling package, bridge a missing upstream API, or work around a missing install, tool, permission, or slice boundary? If so, stop and ask the user (or @coordinator) for the upstream fix or permission instead of shipping a workaround. Otherwise check for bloat and duplication (`code-review` skill).'
 
 
+def _str_literal(node):
+    match node:
+        case ast.Constant(str(s)): return s
+
+
 def _cmd_targets(fn, first, cmds):
-    default = getattr(first, 'value', None)
-    if fn=='msg_exhash' or not isinstance(default,str): default = None
+    default = None if fn=='msg_exhash' else _str_literal(first)
     if fn=='cell_exhash': cmds = cmds[1:]
     if fn=='file_exhash' and isinstance(first, (ast.Tuple,ast.Starred)): cmds.insert(0, first)
     for cmd in cmds:
@@ -73,15 +76,15 @@ def _cmd_targets(fn, first, cmds):
             case ast.Tuple([_,ast.Constant('p')]): continue
             case ast.Tuple([_,ast.Constant('g'|'g!'|'v'),_,ast.Tuple([ast.Constant('p')])]): continue
             case ast.Tuple([src,op,*args]) if fn=='file_exhash':
-                kind, path = getattr(op, 'value', None), _addr_path(src, default)
+                kind, path = _str_literal(op), _addr_path(src, default)
                 if kind!='t': yield path
                 if kind in ('m', 't') and args: yield _addr_path(args[0], path)
             case _: yield default
 
 
 def _addr_path(node, default):
-    s = getattr(node, 'value', None)
-    if not isinstance(s, str) or not (m := _EXHASH_ADDR.search(s)): return default
+    s = _str_literal(node)
+    if not s or not (m := _EXHASH_ADDR.search(s)): return default
     path = s[:m.start()]
     return path.rsplit(':', 1)[0] if '.ipynb:' in path else path
 
@@ -99,17 +102,13 @@ def _kernel_ops(code):
             case ast.Attribute(attr='read_text'): read = True
             case ast.Attribute(attr='iterdir'|'glob'|'rglob'): walk = walk or f'.{n.func.attr}()'
             case ast.Attribute(ast.Name('os'), 'listdir'|'walk'): walk = walk or f'os.{n.func.attr}()'
-            case ast.Attribute(base, 'write_text'):
-                match base:
-                    case ast.Call(ast.Name('Path'), [ast.Constant(str(path))]): writes.append(path)
-                    case _: writes.append(None)
+            case ast.Attribute(ast.Call(ast.Name('Path'), [arg]), 'write_text'): writes.append(_str_literal(arg))
+            case ast.Attribute(attr='write_text'): writes.append(None)
             case ast.Name(fn) | ast.Attribute(_, fn):
                 if fn in _EXHASH_FNS and n.args:
                     if any(k.arg=='inplace' and getattr(k.value, 'value', None) is False for k in n.keywords): continue
                     writes.extend(_cmd_targets(fn, n.args[0], n.args[1:]))
-                elif fn in _FILE_WRITES:
-                    path = getattr(n.args[0], 'value', None) if n.args else None
-                    writes.append(path if isinstance(path, str) else None)
+                elif fn in _FILE_WRITES: writes.append(_str_literal(n.args[0]) if n.args else None)
                 elif fn in ('add_msg','add_msgs','write_nb','msg_replace_lines'): writes.append(None)
     return walk,read,writes
 
@@ -146,8 +145,11 @@ def _kernel_warnings(code):
     if not lines: return
     if lines[0].startswith('%%bash'): return
     if lines[0].startswith(_KWRITE_MAGIC):
-        m = _MAGIC_TARGET.match(lines[0])
-        edits = [m[1] if m else None]
+        try: args = shlex.split(lines[0])
+        except ValueError: args = []
+        match args:
+            case ['%%exhash', path, *_] | ['%%writefile', *_, path]: edits = [path]
+            case _: edits = [None]
     else:
         walk,read,edits = _kernel_ops(code)
         if msg := _read_warning(walk, read): yield msg
