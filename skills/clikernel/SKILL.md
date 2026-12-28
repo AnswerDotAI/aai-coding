@@ -16,7 +16,7 @@ notation: /why
 ## Bootstrap
 
 - kernel this session creates: built-in `clikernel` startup (plus optional `~/.config/clikernel/startup.py`) already ran: skill modules under short aliases, `doc`, `list_pyskills`, `init_journal()` loaded; no import cell; follow any banner; `restart` reruns startup only in these kernels
-- before first kernel use: run any of `docs()`, startup kernel `doc()` calls, and `list_pyskills()` not in full in context (a summary doesn't count) in parallel (bare expressions in kernel)    /native compaction drops docs; `--quiet` hides the banner; single-module calls stay under 10 KB
+- before first kernel use: run any of `docs` (MCP tool), startup kernel `doc()` calls, and `list_pyskills()` not in full in context (a summary doesn't count) in parallel (`doc()`, `list_pyskills()`: bare expressions in kernel)    /native compaction drops docs; `--quiet` hides the banner; single-module calls stay under 10 KB
 - kernel restart or reconnect, Codex or MCP restart, user saying so included: runtime state lost, context kept: no bootstrap; restore only imports, state task needs; ≠ compaction: check visible context
 - inspector feedback: follow, don't bypass
 
