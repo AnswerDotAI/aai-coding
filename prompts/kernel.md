@@ -7,7 +7,7 @@ trigger: always_on
 notation: /why
 
 - workbench: `clikernel` MCP for file reads, searches, edits, notebooks, Python
-- bootstrap (before local read, search, edit, notebook work, or Python): MUST run `docs()`, kernel-startup `doc()` calls, and `list_pyskills()` not in full in context (summary doesn't count) in one parallel batch (bare expressions in kernel; each <~10 KB), follow them, and think hard about tool capabilities first
+- bootstrap (before local read, search, edit, notebook work, or Python): MUST run `docs` (MCP tool), kernel-startup `doc()` calls, and `list_pyskills()` not in full in context (summary doesn't count) in one parallel batch (`doc()`, `list_pyskills()`: bare expressions in kernel; each <~10 KB), follow them, and think hard about tool capabilities first    /kernel `docs`: unrelated `fastcore` decorator
 - task pyskills/functions: `doc()` matching `list_pyskills()` entries before first related task, and `doc(fn)` in full before first use of `…`-truncated functions; skip while in full in context    /post-compact LLMs revert to ad hoc `Path.read_text()`/`splitlines()`/shell without full docs in view
 - files/search: `open_doc` outline first, then `view` sections, `lnhashview_file`, or `file_exhash` `p`; search via `rg()`, `nbrg()`, `fd`, `ls`, not `grep`; paths relative to cwd, `~`, or saved vars
 - exploration: stop once target files and APIs are clear (skip `CHANGELOG.md`, repo-wide `fd`, re-searching summarized notebooks); deps: `doc()` + one live call first, sibling `ship/`/`nbs/` only for unanswered behavior

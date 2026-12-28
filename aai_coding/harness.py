@@ -216,7 +216,7 @@ _COMPACT_RELOAD = 're-read all task skills and pyskills (`doc()`) referenced bef
 _CC_COMPACT_TAIL = f'Re-invoke `persistent-python` now (live `SKILL.md` wins over snapshots), run `list_pyskills()`, {_COMPACT_RELOAD}, and read `doc(f)` before using any tooling function not in full in context. The summary\'s "resume directly / pick up the last task" applies only when work is actually in flight: if the last user message was already answered and no task is open, do not re-answer or resume anything from before compaction — reply with one short line and wait.'
 COMPACT_MSG = f'**Post-compaction: context was rewritten (`doc()` output gone, skill texts are stale snapshots), but the kernel process survived untouched — namespace, imports, and current-notebook defaults are live, so do not re-run startup or re-import.** {_CC_COMPACT_TAIL}'
 SYNTH_MSG = ('Post-compaction resume: the kernel restarted. Rebuild variables, current-notebook defaults and monkeypatches on demand. '
-    'Re-invoke `persistent-python` now. Text between `𝍁` marks is complete: skip those calls. For `docs()`, `list_pyskills()`, '
+    'Re-invoke `persistent-python` now. Text between `𝍁` marks is complete: skip those calls. For `docs` (clikernel MCP tool), `list_pyskills()`, '
     '`doc()`, skills and referenced README/DEV files, rerun only missing or shortened reads. '
     'If the last request is answered and no work is open, reply in one short line and wait.')
 RESUME_MSG = '**Post-resume: your context is exactly as it was when the app closed — everything you can still see (doc() output) remains valid — but the kernel restarted with a clean namespace (kernel startup re-ran, so its imports are back).** Rebuild other session state on demand (variables, set_dlg, monkeypatches).'
@@ -433,7 +433,7 @@ def claude_slop(o):
 
 def _boot_str():
     from clikernel.core import boot_calls
-    return ', '.join(f'`{c}`' for c in boot_calls())
+    return '`docs` (clikernel MCP tool), ' + ', '.join(f'`{c}`' for c in boot_calls()) + ' (kernel calls)'
 
 CODEX_COMPACT_MSG = f'Post-compaction (a summary does not count as in full). Before any local read, search, edit, notebook work, or Python execution: run any of {{boot}} not in full in context in one parallel batch and follow them; {_COMPACT_RELOAD}; read `doc()` for any matching task pyskill or `…`-truncated function before first use.'
 
