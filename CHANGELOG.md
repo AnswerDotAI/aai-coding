@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.13
+
+### Bug Fixes
+
+- Distinguish the clikernel docs tool from Python calls after compaction ([#68](https://github.com/AnswerDotAI/aai-coding/pull/68)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.12
 
 ### Bug Fixes
