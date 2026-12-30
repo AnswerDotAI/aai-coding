@@ -27,15 +27,14 @@ def main(
 ):
     "Start or resume a headless Claude child and print its progress and result."
     from fastclaude.core import claude_env
-    from fastclaude.session import save_sess
-    from llmsurgery.ant import prepare_compaction
+    from llmsurgery.ant import fork_compact
     from llmsurgery.sess import launch_args
     if cwd: os.chdir(cwd)
     session = Resume
     if not session:
         parent = os.environ.get('CLAUDE_CODE_SESSION_ID')
         if not parent: sys.exit('CLAUDE_CODE_SESSION_ID is unset: claudesub runs from inside a Claude Code session')
-        session = save_sess(prepare_compaction(parent).records, ts=True)
+        session = fork_compact(parent)
     if sid: return print(session)
     argv = ['claude', '-p', directive, f'--resume={session}', '--output-format=stream-json', '--verbose',
         '--append-system-prompt', PROTOCOL, *launch_args('claude'), *sys.argv[1:]]
