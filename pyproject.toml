@@ -23,6 +23,7 @@ aai-hook = "aai_coding.harness:main"
 claudesub = "aai_coding.claudesub:main"
 
 [project.optional-dependencies]
+claudesub = ["llmsurgery>=0.0.31"]
 dev = [
   "fastship",
   "build",

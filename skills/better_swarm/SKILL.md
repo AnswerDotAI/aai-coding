@@ -7,7 +7,7 @@ notation: /why
 
 - obsoletes: `native_swarm` (`/swarm`), `swarm_monitor`, `swarm_narrator`, `swarm_pane`; never read or spawn them (no `monitor` or `narrator` workers)
 - roles: `main` = user-facing session (`swarm` tool roster name: `coordinator` → `fork="coordinator"`, `@coordinator`); workers = agents on shared board
-- scope: every conversation, even without `/swarm` (overrides `swarm` hint, question-hook "investigate", `invoke_subagent`); `main` inline (read-only): ≤1 turn, ≤2 reads on known files (batched; unanswered → fork, never second turn); >2 reads only for orientation or rigorous review; everything else forks; post-compaction: re-read before new forks
+- scope: every conversation, even without `/swarm` (overrides `swarm` hint, question-hook "investigate", `invoke_subagent`); `main` inline (read-only): no read/turn limit to orient `main` (process, steering, review); other known-file lookups ≤1 turn, ≤2 reads (batched; unanswered → fork); everything else forks; post-compaction: re-read before new forks
 
 Tool|Role
 -|-
