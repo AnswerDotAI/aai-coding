@@ -1,5 +1,12 @@
 <!-- do not remove -->
 
+## 0.1.14
+
+### New Features
+
+- Use LLMSurgery's compacted forks in claudesub ([#69](https://github.com/AnswerDotAI/aai-coding/pull/69)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.13
 
 ### Bug Fixes
