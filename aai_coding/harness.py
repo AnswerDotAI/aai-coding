@@ -484,7 +484,6 @@ def agy_prompt_submit(o):
     _agy_inject(*msgs)
 
 
-SWARM_FORK_MSG = 'Spawning an unforked swarm worker (no `fork` parameter): workers without `fork="coordinator"` start blank with no bootstrapped pyskills or conversation context. Pass `fork="coordinator"` unless a blank context is explicitly wanted.'
 SWARM_BRIEF_MSG = "Forked workers get NO brief — pass only which part + report-to (<=1 line, <=100 chars). If a fork needs more detail, do NOT spawn — put it in main, ask 'OK?', and wait so forks inherit it."
 _SWARM_LIST_RE = re.compile(r'(?m)^\s*(?:\d+[.)]|[-*•])\s+')
 
@@ -496,10 +495,9 @@ def _bad_fork_brief(s):
 
 
 def agy_swarm_guard(o):
-    "Antigravity PreToolUse(swarm): require confirmation for unforked workers and block overstuffed forked briefs"
+    "Antigravity PreToolUse(swarm): block overstuffed briefs on forked workers"
     args = (o.get('toolCall') or {}).get('args') or {}
-    if args.get('action') == 'add':
-        if not args.get('fork'): return print(json.dumps(dict(decision='force_ask', reason=SWARM_FORK_MSG)))
+    if args.get('action') == 'add' and args.get('fork'):
         if any(_bad_fork_brief(s) for s in [args.get('brief'), *(args.get('tasks') or ())]):
             return print(json.dumps(dict(decision='deny', reason=SWARM_BRIEF_MSG)))
     print(json.dumps(dict(decision='allow')))
